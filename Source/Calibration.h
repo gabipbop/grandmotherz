@@ -106,5 +106,13 @@ inline constexpr float outputDcBlockHz = 5.0f;
 inline constexpr float outputVolts = 5.0f;     // ±5 V interne → ±1,0 en sortie
 inline constexpr float outputClipKnee = 0.85f; // écrêtage doux de sécurité au-delà de 0,85
 inline constexpr float paramSmoothingSeconds = 0.005f;
+// --- Patch bay (phase 7) ------------------------------------------------------------------------------
+inline constexpr float gateOutVolts = 8.0f;           // GATE OUT (+8 V, comme le GATE de l'arp)
+inline constexpr float triggerHighVolts = 1.2f;       // manuel : TRIGGER IN > 1,2 V
+inline constexpr float triggerLowVolts = 0.8f;        // hystérésis
+inline constexpr float envAmtInFullScaleVolts = 8.0f; // ENV AMT IN : ±8 V = course entière du knob
+inline constexpr float vcaAmtInFullScaleVolts = 8.0f; // manuel : VCA AMT IN, maximum à +8 V
+inline constexpr float kbOutUnipolarOffsetVolts =
+    5.0f;                                       // KB OUT 0..+10 V (réglage global) : do central à +5 V
 inline constexpr float kbVelRangeVolts = 10.0f; // KB VEL OUT : −5..+5 V (défaut) ou 0..+10 V (réglage global)
 } // namespace gmz::cal

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0] — 10/12/2026
+### Phase 7 — Patch bay (en attente du checkpoint d'écoute)
+- Patch bay complète : 21 entrées, 16 sorties, 4 mults (sorties sommées), normalisations cassées par les câbles,
+  feedback à un échantillon, évaluation par échantillon au ×4 (FM, sync et S/H à la vitesse audio).
+- HIGH PASS et ATTENUATOR (normalisé à +8 V) enfin utilisables. TRIGGER IN, VCA AMT IN, ENV AMT IN, RATE IN,
+  SYNC IN, CLOCK / ON/OFF / RESET IN de l'ARP / SEQ.
+- POLY : câbles voix → voix dupliqués, global → voix identique, voix → global sommé (audio) ou dernière voix (CV).
+- Câbles sauvés dans le state ; API `connect` / `disconnect` pour l'UI (FIFO vers le thread audio).
+- Sans câble, son identique au bit près à la v0.6.0. `GmzRender --wav <dossier> 7` : 5 rendus d'écoute.
+
 ## [0.6.0] — 10/12/2026
 ### Phase 6 — Arpégiateur / séquenceur (validée à l'écoute par Gaby)
 - ARP (ordre, aller-retour avec ou sans répétition des bouts, aléatoire ; 1–3 octaves ; HOLD) et SEQ / REC :

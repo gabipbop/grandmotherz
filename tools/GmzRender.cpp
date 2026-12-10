@@ -35,8 +35,8 @@ struct Scenario
     std::map<std::string, float> params; // valeurs fixes (unités du panneau)
     std::vector<Note> notes;
     std::function<void(double, std::map<std::string, float>&)>
-        automation; // valeurs qui bougent dans le temps
-    gmz::Cables cables{};
+        automation;                                        // valeurs qui bougent dans le temps
+    std::vector<std::pair<gmz::Jack, gmz::Jack>> cables{}; // câbles de la patch bay
     double hostBpm = 0.0; // > 0 : transport de l'hôte en lecture à ce tempo (synchro de l'ARP / SEQ)
     gmz::ArpSeqSettings arpSettings{};
     int sequenceSlot = 0;
@@ -321,7 +321,7 @@ std::vector<Scenario> scenarios()
          {"lfo_cutoff_amt", 0.0f}},
         sh,
         nullptr};
-    shScenario.cables.cutoffIn = gmz::CvSource::sampleHold;
+    shScenario.cables = {{gmz::Jack::of(gmz::Out::sampleHold), gmz::Jack::of(gmz::In::cutoff)}};
     s.push_back(shScenario);
 
     s.push_back(
@@ -543,7 +543,7 @@ std::vector<Scenario> scenarios()
     acid.hostBpm = 128.0;
     acid.params["arp_rate"] = rateFor(0.25, false);
     acid.sequence = "36 a 36 48 r 36~39 t 39 43 a 36 r 34 a 36~46 48 r 36 t 36 51 a 36";
-    acid.cables.cutoffIn = gmz::CvSource::kbVelOut;
+    acid.cables = {{gmz::Jack::of(gmz::Out::kbVel), gmz::Jack::of(gmz::In::cutoff)}};
     s.push_back(acid);
 
     Scenario transposed{
@@ -574,6 +574,132 @@ std::vector<Scenario> scenarios()
     swing.params["arp_rate"] = (150.0f - 20.0f) / 260.0f;
     swing.arpSettings.swing = 0.62f;
     s.push_back(swing);
+
+    // --- Phase 7 : patch bay ------------------------------------------------------------------------
+    using gmz::In;
+    using gmz::Jack;
+    using gmz::Out;
+
+    std::vector<Note> fmNotes;
+    for (int i = 0; i < 4; ++i)
+        fmNotes.push_back({i * 2.0, i * 2.0 + 1.7, i % 2 == 0 ? 36 : 43});
+    Scenario fm{
+        7,
+        "22_filter_out_lin_fm",
+        "FILTER OUT → LIN FM IN : OSC 2 modulé par la sortie du filtre (boucle de feedback). Résonance "
+        "moyenne, la coupure monte de 200 Hz à 3 kHz sur chaque note : du grognement au métal.",
+        8.5,
+        {{"osc1_wave", 1},
+         {"osc2_wave", 0},
+         {"osc2_octave", 1},
+         {"mix_osc1", 0.4f},
+         {"mix_osc2", 0.6f},
+         {"resonance", 0.45f},
+         {"env_amt", 0.0f},
+         {"attack", 0.005f},
+         {"decay", 0.6f},
+         {"sustain", 0.8f},
+         {"release", 0.25f},
+         {"lfo_cutoff_amt", 0.0f},
+         {"reverb_mix", 0.12f}},
+        fmNotes,
+        [](double t, std::map<std::string, float>& p)
+        {
+            const double x = std::fmod(t, 2.0) / 1.7;
+            p["cutoff"] = static_cast<float>(200.0 * std::pow(15.0, std::min(1.0, x)));
+        }};
+    fm.cables = {{Jack::of(Out::filter), Jack::of(In::osc2LinFm)}};
+    s.push_back(fm);
+
+    std::vector<Note> shNotes;
+    for (int i = 0; i < 16; ++i)
+        shNotes.push_back({i * 0.5, i * 0.5 + 0.45, i % 4 == 3 ? 43 : 36});
+    Scenario sh7{7,
+                 "23_sample_hold_cutoff",
+                 "S/H OUT → CUTOFF IN par la vraie patch bay : LFO à 8 Hz, coupure au hasard à chaque cycle, "
+                 "résonance haute, croches de basse. MOD à 0 : seul le câble module.",
+                 8.5,
+                 {{"osc1_wave", 1},
+                  {"osc2_wave", 2},
+                  {"osc2_octave", 1},
+                  {"cutoff", 600.0f},
+                  {"resonance", 0.72f},
+                  {"env_amt", 0.0f},
+                  {"attack", 0.002f},
+                  {"decay", 0.3f},
+                  {"sustain", 0.7f},
+                  {"release", 0.08f},
+                  {"lfo_rate", 8.0f},
+                  {"lfo_cutoff_amt", 0.0f}},
+                 shNotes,
+                 nullptr};
+    sh7.cables = {{Jack::of(Out::sampleHold), Jack::of(In::cutoff)}};
+    s.push_back(sh7);
+
+    Scenario dual{
+        7,
+        "24_two_filters_series",
+        "Deux filtres en série : ladder → FILTER OUT → HPF IN, HPF OUT → VCA IN (passe-bande). Accord "
+        "de basse tenu, scie + carré, le HIGH PASS monte de 40 Hz à 2 kHz puis redescend.",
+        8.5,
+        {{"osc1_wave", 1},
+         {"osc2_wave", 2},
+         {"osc2_octave", 1},
+         {"osc2_freq", 0.01f},
+         {"cutoff", 2500.0f},
+         {"resonance", 0.35f},
+         {"env_amt", 0.0f},
+         {"attack", 0.01f},
+         {"sustain", 1.0f},
+         {"release", 0.4f},
+         {"lfo_cutoff_amt", 0.0f},
+         {"reverb_mix", 0.15f}},
+        {{0.0, 8.0, 36}},
+        [](double t, std::map<std::string, float>& p)
+        {
+            const double x = t < 4.0 ? t / 4.0 : std::max(0.0, (8.0 - t) / 4.0);
+            p["hpf_cutoff"] = static_cast<float>(40.0 * std::pow(50.0, x));
+        }};
+    dual.cables = {{Jack::of(Out::filter), Jack::of(In::hpf)}, {Jack::of(Out::hpf), Jack::of(In::vca)}};
+    s.push_back(dual);
+
+    Scenario accent{
+        7,
+        "25_acid_accent_cutoff",
+        "La séquence acid de la phase 6 avec le vrai câble KB VEL OUT → CUTOFF IN : les accents du "
+        "séquenceur (enveloppe rapide) ouvrent le filtre.",
+        8.0,
+        acid.params,
+        {},
+        nullptr};
+    accent.hostBpm = acid.hostBpm;
+    accent.sequence = acid.sequence;
+    accent.cables = {{Jack::of(Out::kbVel), Jack::of(In::cutoff)}};
+    s.push_back(accent);
+
+    Scenario am{7,
+                "26_am_lfo_vca",
+                "AM : LFO WAVE OUT (sinus) → VCA AMT IN, en DRONE avec une note tenue. RATE monte de 3 Hz "
+                "(trémolo) à 220 Hz (bandes latérales, son de cloche).",
+                8.5,
+                {{"osc1_wave", 1},
+                 {"osc1_octave", 2},
+                 {"mix_osc2", 0.0f},
+                 {"cutoff", 4000.0f},
+                 {"resonance", 0.1f},
+                 {"env_amt", 0.0f},
+                 {"vca_mode", 2},
+                 {"lfo_wave", 0},
+                 {"lfo_cutoff_amt", 0.0f},
+                 {"reverb_mix", 0.15f}},
+                {{0.0, 8.0, 57}},
+                [](double t, std::map<std::string, float>& p)
+                {
+                    p["lfo_rate"] = static_cast<float>(
+                        3.0 * std::pow(220.0 / 3.0, std::clamp((t - 0.5) / 7.0, 0.0, 1.0)));
+                }};
+    am.cables = {{Jack::of(Out::lfoWave), Jack::of(In::vcaAmt)}};
+    s.push_back(am);
     return s;
 }
 
@@ -665,7 +791,8 @@ int renderWavs(const juce::File& dir, int phase)
         if (phase != 0 && sc.phase != phase)
             continue;
         GrandmotherzProcessor p;
-        p.setCables(sc.cables);
+        for (const auto& [from, to] : sc.cables)
+            p.connect(from, to);
         p.setArpSettings(sc.arpSettings);
         p.setPlayConfigDetails(0, 2, rate, block);
         RenderPlayHead head;

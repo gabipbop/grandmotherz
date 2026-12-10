@@ -320,6 +320,9 @@ Référence visuelle : photos de l'édition noire (photo fournie par Gaby, copi�
 | H19 | Dispersion des chirps graves | 100 allpass étirés, a = 0,62 / 0,58, transition à 4,3 kHz |
 | H20 | Gate de l'ARP / SEQ et horloge interne | gate à 50 % du pas ; horloge interne = 1 pas par battement de RATE |
 | H21 | Enveloppe d'accent (KB VEL OUT en lecture) | 0 → +5 V, attaque 1 ms, release 60 ms |
+| H22 | KB OUT | après le glide, avec la molette PITCH ; do central = 0 V (+5 V en 0..+10 V) |
+| H23 | VCA AMT IN | ENV / KB RLS : niveau × (V / 8), borné 0..1 ; DRONE : V / 8 seul |
+| H24 | ENV AMT IN | ±8 V = course entière du knob ENV AMT, sommé, borné aux butées |
 
 
 Sources des valeurs ajoutées : réglages globaux v1.1.3 (https://back.moogmusic.com/sites/default/files/2021-06/Grandmother_Global_Settings.pdf), mesures d'attaque sur le forum du fabricant (https://forum.moogmusic.com/viewtopic.php?p=186603).

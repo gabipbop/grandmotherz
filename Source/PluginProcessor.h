@@ -2,6 +2,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/OutputStage.h"
+#include "Patch/PatchBay.h"
 #include "Sequencer/ArpSeq.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -44,8 +45,14 @@ public:
 
     static constexpr int oversamplingFactor = 4;
 
-    // Câbles déjà gérés par le moteur (aperçu de la patch bay, phase 7). Hors lecture seulement (rendus).
-    void setCables(const gmz::Cables& c) noexcept { engine.setCables(c); }
+    // Patch bay (§13). Appels depuis le message thread (UI, state, rendus) : chaque changement envoie une
+    // copie de la topologie au thread audio par une FIFO, appliquée au début du bloc suivant.
+    bool connect(gmz::Jack from, gmz::Jack to);
+    void disconnect(gmz::Jack from, gmz::Jack to);
+    void unplug(gmz::In input);
+    void clearPatch();
+    void setPatch(const gmz::PatchBay& p);
+    gmz::PatchBay getPatch() const;
     // Réglages globaux de l'ARP / SEQ (menu en phase 8). Hors lecture seulement (rendus, tests).
     void setArpSettings(const gmz::ArpSeqSettings& s) noexcept { arpSeq.setSettings(s); }
 
@@ -61,15 +68,16 @@ private:
             *decay, *sustain, *release, *vcaMode, *volume, *voiceMode, *polyVoices, *lfoRate, *lfoWave,
             *lfoPitchAmt, *lfoCutoffAmt, *lfoPwAmt, *pitchWheel, *modWheel, *reverbMix, *reverbShock,
             *arpRate, *arpTriplet, *arpMode, *arpDirection, *arpOctSeq, *arpPlay, *arpHold, *arpTap, *arpTie,
-            *arpRest, *arpAccent;
+            *arpRest, *arpAccent, *hpfCutoff, *attenuator;
     };
 
     void readWheels() noexcept;
     void readArp() noexcept;
     void syncSequencesOut() noexcept;
     void syncSequencesIn() noexcept;
-    void renderTo(int at) noexcept;
-    void updateKbVelOut() noexcept; // fait sonner le moteur jusqu'à `at` (fréquence de base) dans la tranche
+    void renderTo(int at) noexcept; // fait sonner le moteur jusqu'à `at` (fréquence de base) dans la tranche
+    void publishPatch();            // message thread, sous patchLock
+    void drainPatch() noexcept;
 
     // Les notes de l'ARP / SEQ arrivent ici, à l'échantillon près.
     struct ArpBridge final : gmz::ArpSink
@@ -87,8 +95,16 @@ private:
     gmz::ArpSeq arpSeq;
     ArpBridge bridge;
     bool tapWasOn = false, tieWasOn = false, restWasOn = false, accentWasOn = false;
-    float* renderBuffer = nullptr; // tranche suréchantillonnée en cours
+    float* renderBuffer = nullptr;   // tranche suréchantillonnée en cours : sortie du VCA
+    float* renderReverbIn = nullptr; // et REVERB IN
     int renderPos = 0;
+
+    // Patch bay : copie de référence côté message thread (state, UI), FIFO de copies vers le thread audio.
+    mutable juce::CriticalSection patchLock;
+    gmz::PatchBay patchMirror;
+    static constexpr int patchQueueSize = 32;
+    juce::AbstractFifo patchFifo{patchQueueSize};
+    std::array<gmz::PatchBay, patchQueueSize> patchQueue{};
 
     // Séquences partagées avec le message thread (state) : le thread audio ne fait que des try-lock.
     juce::SpinLock sequenceLock;
@@ -96,8 +112,10 @@ private:
     uint32_t publishedRevision = 0;
     std::atomic<bool> sequencesToLoad{false};
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
-    juce::AudioBuffer<float> mono;
-    int maxBlock = 0;
+    juce::AudioBuffer<float> chunkBuffer; // 2 canaux : sortie du VCA, REVERB IN
+    // Tranche de rendu (fréquence de base) : MIDI, ARP / SEQ et sorties REVERB / EURORACK vues par les
+    // entrées du moteur avec au plus une tranche de retard.
+    static constexpr int chunkSize = 16;
     // Molettes : la dernière source qui bouge gagne (paramètre automatisé ou MIDI).
     float lastPitchParam = 0.0f, lastModParam = 0.0f;
     int modMsb = 0;

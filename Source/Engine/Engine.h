@@ -40,21 +40,9 @@ struct EngineParams
     float lfoPitchAmt = 0.0f;  // 0..1
     float lfoCutoffAmt = 0.3f; // 0..1
     float lfoPwAmt = 0.0f;     // 0..1
-};
-
-// Sources de CV pour les entrées de patch déjà gérées par le moteur. Aperçu de la patch bay (phase 7) :
-// seule CUTOFF IN existe pour l'instant, utilisée par les rendus d'écoute (S/H → CUTOFF IN).
-enum class CvSource
-{
-    none,
-    lfoWave,
-    sampleHold,
-    kbVelOut // KB VEL OUT : vélocité du clavier, ou enveloppe d'accent en lecture du séquenceur
-};
-
-struct Cables
-{
-    CvSource cutoffIn = CvSource::none;
+    // UTILITAIRES (§11), hors chemin : seulement entendus à travers la patch bay.
+    float hpfHz = 100.0f;
+    float attenuator = 0.0f; // −1..+1
 };
 
 // Réglages globaux (state, menu en phase 8).
@@ -66,6 +54,7 @@ struct EngineSettings
     float osc2RangeSemitones = 7.0f;                           // 0..18
     float pitchBendSemitones = cal::pitchBendDefaultSemitones; // 0 (off)..12
     bool kbVelUnipolar = false;                                // KB VEL OUT : −5..+5 V (défaut) ou 0..+10 V
+    bool kbOutUnipolar = false;                                // KB OUT : −5..+5 V (défaut) ou 0..+10 V
 };
 
 class Engine
@@ -78,10 +67,37 @@ public:
 
     void setParams(const EngineParams& p) noexcept;
     void setSettings(const EngineSettings& s) noexcept;
-    void setCables(const Cables& c) noexcept { cables = c; }
-    const Cables& getCables() const noexcept { return cables; }
-    // KB VEL OUT tel que calculé hors du moteur (accent de l'ARP / SEQ), pour les câbles qui le lisent.
-    void setKbVelOutVolts(float v) noexcept { kbVelOut = v; }
+    // Patch bay (§13) : topologie des câbles. Les tensions sont calculées à chaque échantillon de render().
+    void setPatch(const PatchBay& p) noexcept;
+    const PatchBay& patch() const noexcept { return bay; }
+
+    // Sorties calculées hors du moteur, tenues jusqu'au prochain appel :
+    //  ARP / SEQ (CLOCK OUT ; KB VEL OUT = enveloppe d'accent pendant la lecture du séquenceur),
+    //  chaîne de sortie à la fréquence de base (REVERB OUT, EURORACK OUT : vues avec une tranche de retard).
+    void setClockOutVolts(float v) noexcept { globalOut[static_cast<std::size_t>(Out::clock)] = v; }
+    void setAccent(bool active, float volts) noexcept
+    {
+        accentActive = active;
+        accentVolts = volts;
+    }
+    void setOutputStageVolts(float reverbOut, float eurorackOut) noexcept
+    {
+        globalOut[static_cast<std::size_t>(Out::reverb)] = reverbOut;
+        globalOut[static_cast<std::size_t>(Out::eurorack)] = eurorackOut;
+    }
+    // Tension vue par une entrée globale (CLOCK IN, ON/OFF IN, RESET IN…) au dernier échantillon rendu.
+    float globalInputVolts(In input, float normalled = 0.0f) const noexcept
+    {
+        return JackReader{bay, globalOut, globalOut}.read(input, normalled);
+    }
+    // Dernière tension d'une sortie par voix, dans la voix donnée (mesures, scope de l'UI).
+    float voiceOutputVolts(int voiceIndex, Out o) const noexcept
+    {
+        return voiceOut[static_cast<std::size_t>(std::clamp(voiceIndex, 0, maxVoices - 1))]
+                       [static_cast<std::size_t>(o)];
+    }
+    // Dernière tension d'une sortie, vue d'un point global (voix réduites).
+    float outputVolts(Out o) const noexcept { return globalOut[static_cast<std::size_t>(o)]; }
 
     // Molettes (§3.3) : PITCH −1..+1 (retour au centre), MOD 0..1. Dernière valeur reçue (MIDI ou paramètre).
     void setPitchWheel(float v) noexcept { pitchWheel = std::clamp(v, -1.0f, 1.0f); }
@@ -95,13 +111,14 @@ public:
 
     // Rend numSamples échantillons (fréquence suréchantillonnée) : somme des voix à la sortie du VCA, en
     // volts (gain 1/√N en POLY). La reverb, MIX et VOLUME suivent dans OutputStage, à la fréquence de base.
-    void render(float* out, int numSamples) noexcept;
+    // reverbIn (facultatif) reçoit REVERB IN : la sortie du VCA, ou ce qui y est patché.
+    void render(float* out, int numSamples, float* reverbIn = nullptr) noexcept;
 
     const VoiceAllocator& allocator() const noexcept { return alloc; }
     const Voice& voice(int i) const noexcept { return voices[static_cast<std::size_t>(i)]; }
     int soundingVoices() const noexcept;
     const dsp::Lfo& lfo() const noexcept { return modLfo; }
-    float kbVelOutVolts(int voiceIndex) const noexcept; // KB VEL OUT de la voix (non câblée en interne)
+    float kbVelOutVolts(int voiceIndex) const noexcept; // KB VEL OUT de la voix (vélocité)
 
 private:
     struct Seen
@@ -121,10 +138,15 @@ private:
     std::array<Voice, maxVoices> voices;
     std::array<Seen, maxVoices> seen{};
 
-    Cables cables;
+    PatchBay bay;
+    OutVolts globalOut{};
+    std::array<OutVolts, maxVoices> voiceOut{};
+    bool accentActive = false;
+    float accentVolts = 0.0f;
     float pitchWheel = 0.0f, modWheel = 0.0f;
-    float kbVelOut = 0.0f;
     dsp::Lfo modLfo;
+    dsp::HighPass hpf;
+    dsp::Smoother attSmooth;
     dsp::Smoother cutoff, resonance, mix1, mix2, mixNoise, osc2Semis, fine, envAmt;
     dsp::Smoother pitchAmt, cutoffAmt, pwAmt, bendWheel, modWheelSmooth;
     bool smoothersPrimed = false;

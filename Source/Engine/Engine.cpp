@@ -60,6 +60,8 @@ void Engine::prepare(double oversampledRate) noexcept
     bendWheel.prepare(sr, cal::wheelSmoothingSeconds);
     modWheelSmooth.prepare(sr, cal::wheelSmoothingSeconds);
     modLfo.prepare(sr);
+    hpf.prepare(sr);
+    attSmooth.prepare(sr);
     smoothersPrimed = false;
     reset();
 }
@@ -71,6 +73,17 @@ void Engine::reset() noexcept
         v.reset();
     seen = {};
     modLfo.reset();
+    hpf.reset();
+    globalOut = {};
+    voiceOut = {};
+}
+
+void Engine::setPatch(const PatchBay& p) noexcept
+{
+    bay = p;
+    const bool external = bay.isPatched(In::trigger);
+    for (auto& v : voices)
+        v.setExternalTrigger(external);
 }
 
 void Engine::setSettings(const EngineSettings& s) noexcept
@@ -104,7 +117,9 @@ void Engine::setParams(const EngineParams& p) noexcept
         pwAmt.snap(p.lfoPwAmt);
         bendWheel.snap(pitchWheel);
         modWheelSmooth.snap(modWheel);
+        attSmooth.snap(p.attenuator);
     }
+    hpf.setCutoff(std::clamp(p.hpfHz, cal::hpfMinHz, cal::hpfMaxHz));
 }
 
 void Engine::noteOn(int note, float velocity) noexcept
@@ -177,14 +192,27 @@ int Engine::soundingVoices() const noexcept
     return n;
 }
 
-void Engine::render(float* out, int numSamples) noexcept
+void Engine::render(float* out, int numSamples, float* reverbIn) noexcept
 {
     const bool poly = params.voiceMode == VoiceMode::poly;
     const float sumGain = poly ? 1.0f / std::sqrt(static_cast<float>(std::max(1, params.polyVoices))) : 1.0f;
+    const bool patched = !bay.empty();
 
+    // Voix qui tournent. Avec des câbles, une voix déjà jouée continue de tourner même muette (ses sorties
+    // peuvent servir ailleurs, TRIGGER IN ou VCA AMT IN peuvent la rouvrir) ; en MONO, la voix tourne
+    // toujours, comme le hardware.
     std::array<bool, maxVoices> runs{};
     for (int i = 0; i < maxVoices; ++i)
-        runs[static_cast<std::size_t>(i)] = voiceRuns(i);
+    {
+        bool r = voiceRuns(i);
+        if (patched && !r)
+            r = poly ? voices[static_cast<std::size_t>(i)].getNote() >= 0 && i < params.polyVoices : i == 0;
+        runs[static_cast<std::size_t>(i)] = r;
+    }
+    const int lastVoice = std::clamp(alloc.lastTriggeredVoice(), 0, maxVoices - 1);
+    for (int i = 0; i < maxVoices; ++i)
+        voiceOut[static_cast<std::size_t>(i)][static_cast<std::size_t>(Out::kbVel)] =
+            accentActive ? accentVolts : kbVelOutVolts(i);
 
     VoiceFrame f;
     f.osc1Octave = static_cast<float>(std::clamp(params.osc1Octave, 0, 3) - 2);
@@ -194,6 +222,7 @@ void Engine::render(float* out, int numSamples) noexcept
     f.sync = params.sync;
     f.kbdTrack = 0.5f * static_cast<float>(std::clamp(params.kbdTrack, 0, 2));
     f.vcaMode = static_cast<VcaMode>(std::clamp(params.vcaMode, 0, 2));
+    f.kbOutOffsetVolts = settings.kbOutUnipolar ? cal::kbOutUnipolarOffsetVolts : 0.0f;
 
     // FREQUENCY d'OSC 2 : ±plage autour de l'unisson, ou 0 → +24 demi-tons en SYNC (H4).
     const float semisTarget = params.sync ? 0.5f * (params.osc2Freq + 1.0f) * cal::osc2SyncRangeSemitones
@@ -207,6 +236,9 @@ void Engine::render(float* out, int numSamples) noexcept
     const float pitchTarget = pitchDepthOctaves(params.lfoPitchAmt);
     const float bendRange = std::clamp(settings.pitchBendSemitones, 0.0f, 12.0f) / 12.0f;
 
+    const JackReader globalIn{bay, globalOut, globalOut};
+    const auto at = [](Out o) { return static_cast<std::size_t>(o); };
+
     for (int n = 0; n < numSamples; ++n)
     {
         f.cutoffVolts = cutoff.process(cutoffTarget);
@@ -218,34 +250,65 @@ void Engine::render(float* out, int numSamples) noexcept
         f.fineSemitones = fine.process(params.fineTune * cal::fineTuneSemitones);
         f.envAmtOctaves = envAmt.process(params.envAmt * cal::envAmtOctaves);
 
-        const float lfo = modLfo.processSample(lfoHz) / cal::lfoPeakVolts; // ±1
+        // Points globaux, avant les voix : LFO (RATE IN 1 V/oct sommé, SYNC IN), ATTENUATOR, HIGH PASS.
+        // Une entrée globale qui lit une sortie de voix voit l'échantillon précédent.
+        const double hz =
+            globalIn.patched(In::lfoRate)
+                ? std::clamp(lfoHz * std::exp2(static_cast<double>(globalIn.read(In::lfoRate, 0.0f))), 0.0,
+                             0.45 * sr)
+                : lfoHz;
+        const float lfo =
+            modLfo.processSample(hz, globalIn.read(In::lfoSync, 0.0f)) / cal::lfoPeakVolts; // ±1
+        globalOut[at(Out::lfoWave)] = modLfo.value();
+        globalOut[at(Out::sampleHold)] = modLfo.sampleHold();
+        globalOut[at(Out::att)] = dsp::Attenuator::processSample(
+            attSmooth.process(params.attenuator), globalIn.read(In::att, cal::attenuatorNormalVolts));
+        globalOut[at(Out::hpf)] = hpf.processSample(globalIn.read(In::hpf, 0.0f));
+
         const float wheel = modWheelSmooth.process(modWheel);
         f.lfoPitchOctaves = lfo * wheel * pitchAmt.process(pitchTarget);
         f.lfoCutoffVolts = lfo * wheel * cutoffAmt.process(params.lfoCutoffAmt) * cal::lfoCutoffMaxOctaves;
         f.lfoPulseWidth = lfo * wheel * pwAmt.process(params.lfoPwAmt) * cal::lfoPwMaxSwing;
         f.bendOctaves = bendWheel.process(pitchWheel) * bendRange;
-        switch (cables.cutoffIn)
-        {
-        case CvSource::none:
-            f.cutoffInVolts = 0.0f;
-            break;
-        case CvSource::lfoWave:
-            f.cutoffInVolts = modLfo.value();
-            break;
-        case CvSource::sampleHold:
-            f.cutoffInVolts = modLfo.sampleHold();
-            break;
-        case CvSource::kbVelOut:
-            f.cutoffInVolts = kbVelOut;
-            break;
-        }
 
         float sum = 0.0f;
         for (int i = 0; i < maxVoices; ++i)
-            if (runs[static_cast<std::size_t>(i)])
-                sum += voices[static_cast<std::size_t>(i)].processSample(f, settings.voice);
+        {
+            const auto vi = static_cast<std::size_t>(i);
+            if (runs[vi])
+                sum += voices[vi].processSample(f, settings.voice, JackReader{bay, voiceOut[vi], globalOut},
+                                                voiceOut[vi]);
+        }
+        const float vcaOut = sum * sumGain;
 
-        out[n] = sum * sumGain; // sortie du VCA (V), vers la chaîne de sortie (OutputStage)
+        if (patched)
+        {
+            // Sorties par voix vues d'un point global : somme des voix pour l'audio, dernière voix
+            // déclenchée pour une CV (§3.5). En MONO, c'est la voix unique.
+            for (int o = 0; o < numOutputs; ++o)
+            {
+                const auto jack = static_cast<Out>(o);
+                if (!isPerVoice(jack))
+                    continue;
+                if (isAudio(jack))
+                {
+                    float voicesSum = 0.0f;
+                    for (int i = 0; i < maxVoices; ++i)
+                        if (runs[static_cast<std::size_t>(i)])
+                            voicesSum += voiceOut[static_cast<std::size_t>(i)][static_cast<std::size_t>(o)];
+                    globalOut[static_cast<std::size_t>(o)] = voicesSum * sumGain;
+                }
+                else
+                {
+                    globalOut[static_cast<std::size_t>(o)] =
+                        voiceOut[static_cast<std::size_t>(lastVoice)][static_cast<std::size_t>(o)];
+                }
+            }
+        }
+
+        out[n] = vcaOut; // sortie du VCA (V), vers la chaîne de sortie (OutputStage)
+        if (reverbIn != nullptr)
+            reverbIn[n] = globalIn.read(In::reverb, vcaOut);
     }
 
     for (int i = 0; i < maxVoices; ++i)

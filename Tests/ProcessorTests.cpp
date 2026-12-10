@@ -186,3 +186,45 @@ TEST_CASE("ARP en POLY : l'arp reste mono et tourne sur les voix", "[processor][
     REQUIRE(used == 4); // mais chaque pas prend une nouvelle voix
     REQUIRE(p.getArpSeq().isRunning());
 }
+
+TEST_CASE("Patch bay : câbles appliqués en cours de lecture, sauvés et restaurés avec le state",
+          "[processor][patch]")
+{
+    using gmz::In;
+    using gmz::Jack;
+    using gmz::Out;
+    GrandmotherzProcessor a;
+    a.setPlayConfigDetails(0, 2, 48000.0, 512);
+    a.prepareToPlay(48000.0, 512);
+    juce::MidiBuffer midi;
+    playBlocks(a, midi, 1);
+
+    // Depuis le message thread, pendant la lecture : appliqué au bloc suivant.
+    REQUIRE(a.connect(Jack::of(Out::sampleHold), Jack::of(In::cutoff)));
+    REQUIRE(a.connect(Jack::of(Out::lfoWave), Jack::mult(2)));
+    REQUIRE(a.connect(Jack::of(Out::att), Jack::mult(2)));
+    REQUIRE(a.connect(Jack::mult(2), Jack::of(In::vcaAmt)));
+    REQUIRE_FALSE(a.connect(Jack::of(In::vca), Jack::of(In::cutoff)));
+    REQUIRE(a.getEngine().patch().empty());
+    playBlocks(a, midi, 1);
+    REQUIRE(a.getEngine().patch() == a.getPatch());
+    REQUIRE(a.getEngine().patch().isPatched(In::vcaAmt));
+
+    juce::MemoryBlock block;
+    a.getStateInformation(block);
+    GrandmotherzProcessor b;
+    b.setStateInformation(block.getData(), static_cast<int>(block.getSize()));
+    REQUIRE(b.getPatch() == a.getPatch());
+    b.setPlayConfigDetails(0, 2, 48000.0, 512);
+    b.prepareToPlay(48000.0, 512);
+    REQUIRE(b.getEngine().patch() == a.getPatch());
+
+    // Un state sans câbles (projet d'avant la phase 7) recharge un patch vide.
+    GrandmotherzProcessor old;
+    old.getStateInformation(block); // pas de câble
+    b.setStateInformation(block.getData(), static_cast<int>(block.getSize()));
+    REQUIRE(b.getPatch().empty());
+    b.unplug(In::cutoff);
+    playBlocks(b, midi, 1);
+    REQUIRE(b.getEngine().patch().empty());
+}
