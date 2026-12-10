@@ -83,6 +83,21 @@ inline constexpr float springWetGain = 1.4f;        // mesuré : mouillé au mê
 inline constexpr float springShockVolts = 12.0f;    // choc : impulsion injectée dans les ressorts
 inline constexpr float springShockSeconds = 0.004f; // durée du choc (bruit décroissant)
 
+// --- Arpégiateur / séquenceur (§12) -------------------------------------------------------------------
+inline constexpr float arpMinBpm = 20.0f;      // manuel : RATE de 20…
+inline constexpr float arpMaxBpm = 280.0f;     // … à 280 BPM (un pas par temps en horloge interne, H20)
+inline constexpr float arpGateFraction = 0.5f; // H20 : gate de l'ARP et des pas du SEQ = 50 % du pas
+inline constexpr float arpAccentAttackSeconds = 0.001f; // H21 : enveloppe d'accent rapide (KB VEL OUT)
+inline constexpr float arpAccentReleaseSeconds = 0.06f; // H21
+inline constexpr float arpAccentVolts = 5.0f;           // §12 : KB VEL OUT 0..+5 V en lecture du séquenceur
+inline constexpr float arpGateVolts = 8.0f;             // §12 : GATE OUT +8 V
+inline constexpr float arpClockOutVolts = 5.0f;    // CLOCK OUT : impulsions à +5 V (rapport cyclique 50 %)
+inline constexpr float arpCvThresholdVolts = 2.5f; // manuel : ON/OFF IN, RESET IN, CLOCK IN > 2,5 V
+inline constexpr float arpTapExitSeconds = 1.0f;   // manuel : TAP tenu ~1 s = sortie du tap tempo
+inline constexpr float arpTapMaxGapSeconds = 3.0f; // appuis plus espacés : nouvelle série
+inline constexpr float arpClockInTimeoutSeconds =
+    2.0f; // plus d'impulsion CLOCK IN : retour à l'horloge interne
+
 // --- Utilitaires et sortie ----------------------------------------------------------------------------
 inline constexpr float hpfMinHz = 20.0f; // H10
 inline constexpr float hpfMaxHz = 5000.0f;

@@ -109,3 +109,80 @@ TEST_CASE("Molettes : pitch bend et CC1/CC33 en MIDI, puis automation", "[proces
     p.processBlock(buffer, midi);
     REQUIRE(p.getEngine().getModWheel() == 0.25f);
 }
+
+namespace
+{
+void setParam(GrandmotherzProcessor& p, const char* id, float value)
+{
+    auto* param = p.getState().getParameter(id);
+    param->setValueNotifyingHost(param->convertTo0to1(value));
+}
+
+void playBlocks(GrandmotherzProcessor& p, juce::MidiBuffer& midi, int blocks)
+{
+    juce::AudioBuffer<float> buffer(2, 512);
+    for (int b = 0; b < blocks; ++b)
+    {
+        p.processBlock(buffer, midi);
+        midi.clear();
+    }
+}
+} // namespace
+
+TEST_CASE("ARP / SEQ : séquence enregistrée au clavier MIDI, sauvegardée dans le state",
+          "[processor][arpseq]")
+{
+    GrandmotherzProcessor a;
+    a.prepareToPlay(48000.0, 512);
+    setParam(a, gmz::params::arpMode, 2.0f); // REC
+    juce::MidiBuffer midi;
+    int t = 0;
+    for (int n : {36, 39, 43})
+    {
+        midi.addEvent(juce::MidiMessage::noteOn(1, n, 0.8f), t);
+        midi.addEvent(juce::MidiMessage::noteOff(1, n), t + 50);
+        t += 100;
+    }
+    playBlocks(a, midi, 1);
+    setParam(a, gmz::params::arpRest, 1.0f); // REST en bouton
+    playBlocks(a, midi, 2);
+    REQUIRE(a.getArpSeq().sequence(0).length == 4);
+    REQUIRE(a.getArpSeq().sequence(0).steps[3].rest);
+
+    juce::MemoryBlock block;
+    a.getStateInformation(block);
+    GrandmotherzProcessor b;
+    b.setStateInformation(block.getData(), static_cast<int>(block.getSize()));
+    b.prepareToPlay(48000.0, 512);
+    playBlocks(b, midi, 1);
+    const auto& seq = b.getArpSeq().sequence(0);
+    REQUIRE(seq.length == 4);
+    REQUIRE(seq.steps[0].note == 36);
+    REQUIRE(seq.steps[2].note == 43);
+    REQUIRE(seq.steps[3].rest);
+    REQUIRE(b.getState().getRawParameterValue(gmz::params::arpMode)->load() == 2.0f);
+}
+
+TEST_CASE("ARP en POLY : l'arp reste mono et tourne sur les voix", "[processor][arpseq]")
+{
+    GrandmotherzProcessor p;
+    p.prepareToPlay(48000.0, 512);
+    setParam(p, gmz::params::voiceMode, 1.0f);
+    setParam(p, gmz::params::polyVoices, 4.0f);
+    setParam(p, gmz::params::release, 2.0f); // releases longues : les voix précédentes sonnent encore
+    setParam(p, gmz::params::arpRate, 1.0f); // 280 pas/min
+    setParam(p, gmz::params::arpPlay, 1.0f);
+    juce::MidiBuffer midi;
+    for (int n : {60, 64, 67, 71})
+        midi.addEvent(juce::MidiMessage::noteOn(1, n, 0.8f), 0);
+    playBlocks(p, midi, 80); // ≈ 0,85 s : 4 pas, 4 notes différentes
+    int held = 0, used = 0;
+    for (int i = 0; i < 4; ++i)
+    {
+        held += p.getVoices().voice(i).gate ? 1 : 0;
+        used += p.getVoices().voice(i).note >= 0 ? 1 : 0;
+    }
+    REQUIRE(held <= 1); // une seule note de l'arp à la fois
+    REQUIRE(used == 4); // mais chaque pas prend une nouvelle voix
+    REQUIRE(p.getArpSeq().isRunning());
+}

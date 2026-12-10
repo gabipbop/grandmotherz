@@ -99,3 +99,29 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 - **Même disposition que les modules du vrai synthé** : chaque knob, sélecteur et jack à sa place exacte d'après
   `docs/reference/panel_black.png`.
 - Priorité actuelle : le son d'abord ; l'UI vient en phase 7.
+
+## Phase 6 — ARP / SEQ : en cours (branche `phase-6-arpseq`)
+
+### Plan
+- `gmz_core` : `Sequencer/ArpSeq` (logique pure, sans allocation). Toutes les touches passent par lui : à l'arrêt
+  elles vont au moteur telles quelles (et s'enregistrent en REC), en lecture ARP / SEQ produit les notes.
+  Horloges : transport de la DAW (divisions paires, pointées, triolets), CLOCK IN (horloge ou pas à pas), TAP tempo,
+  horloge interne 20–280 pas/min ; swing. Directions, octaves, HOLD, 3 séquences de 256 pas (note, rest, tie,
+  accent, legato), REC à l'arrêt et en direct, transposition, enveloppe d'accent, GATE / KB / CLOCK OUT, ON/OFF IN,
+  RESET IN.
+- Plugin : paramètres `arp_rate`, `arp_triplet`, `arp_mode`, `arp_direction`, `arp_oct_seq`, `arp_play`, `arp_hold`
+  et les boutons `arp_tap`, `arp_tie`, `arp_rest`, `arp_accent` ; transport de l'hôte ; séquences dans le state.
+- Tests d'abord (`Tests/ArpSeqTests.cpp`), puis rendus `renders/phase6/`.
+
+### Fait
+- `Sequencer/ArpSeq` : horloges (hôte, CLOCK IN horloge / pas à pas, TAP, interne), swing, directions, octaves,
+  HOLD, 3 séquences de 256 pas, REC à l'arrêt / en direct, transposition, accent, GATE / KB / CLOCK OUT, ON/OFF IN,
+  RESET IN. 16 tests (`ArpSeqTests.cpp`) + 2 tests processor (state des séquences, ARP en POLY). 63 tests verts sur
+  debug / tests / asan / release.
+- Processor : transport de l'hôte, rendu du moteur à l'échantillon près de chaque note, boutons sur front montant,
+  séquences dans le state (SpinLock en try-lock), KB VEL OUT = accent en lecture (câble d'aperçu vers CUTOFF IN).
+- `GmzRender --wav renders/phase6 6` : 5 rendus (17–21), transport simulé et enregistrement de séquence au clavier.
+- CPU (`GmzRender --bench`, Apple M5) : MONO 2,74 %, POLY 8 voix 10,81 % d'un cœur. pluginval 5 SUCCESS, auval OK.
+
+### À faire
+- Checkpoint d'écoute (`LISTENING_CHECKLIST.md`, phase 6) : H20, H21, swing, transposition.

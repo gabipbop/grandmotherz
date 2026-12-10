@@ -48,7 +48,8 @@ enum class CvSource
 {
     none,
     lfoWave,
-    sampleHold
+    sampleHold,
+    kbVelOut // KB VEL OUT : vélocité du clavier, ou enveloppe d'accent en lecture du séquenceur
 };
 
 struct Cables
@@ -78,6 +79,9 @@ public:
     void setParams(const EngineParams& p) noexcept;
     void setSettings(const EngineSettings& s) noexcept;
     void setCables(const Cables& c) noexcept { cables = c; }
+    const Cables& getCables() const noexcept { return cables; }
+    // KB VEL OUT tel que calculé hors du moteur (accent de l'ARP / SEQ), pour les câbles qui le lisent.
+    void setKbVelOutVolts(float v) noexcept { kbVelOut = v; }
 
     // Molettes (§3.3) : PITCH −1..+1 (retour au centre), MOD 0..1. Dernière valeur reçue (MIDI ou paramètre).
     void setPitchWheel(float v) noexcept { pitchWheel = std::clamp(v, -1.0f, 1.0f); }
@@ -119,6 +123,7 @@ private:
 
     Cables cables;
     float pitchWheel = 0.0f, modWheel = 0.0f;
+    float kbVelOut = 0.0f;
     dsp::Lfo modLfo;
     dsp::Smoother cutoff, resonance, mix1, mix2, mixNoise, osc2Semis, fine, envAmt;
     dsp::Smoother pitchAmt, cutoffAmt, pwAmt, bendWheel, modWheelSmooth;

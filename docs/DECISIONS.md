@@ -91,3 +91,23 @@ forum (voir les sources en fin de spec).
   s'ils sont relancés, l'incluront aussi.
 - Test « aucune allocation » : `operator new` remplacé dans l'exécutable de tests, compteur actif seulement pendant
   le traitement.
+
+## ADR-008 — Phase 6 : arpégiateur / séquenceur (10/12/2026)
+- **Où** : `Sequencer/ArpSeq` dans `gmz_core`, sans allocation. **Toutes** les touches (MIDI de la DAW) passent par
+  lui : à l'arrêt elles vont au moteur telles quelles (et s'enregistrent en REC), en lecture il émet les notes via
+  `ArpSink`. Le processor rend le moteur jusqu'à la position de chaque événement (précision à l'échantillon).
+- **Horloge** : priorité transport de l'hôte > CLOCK IN > TAP > horloge interne. Avec l'hôte, RATE choisit une
+  division (paires, pointées, triolets via `arp_triplet`) et la lecture se cale sur la position ppq. Horloge interne
+  = 1 pas par battement de RATE (20–280), H20. Swing appliqué par paires de pas (réglage global, défaut 50 %).
+- **SEQ sans touche** : la séquence joue dès PLAY, sans devoir tenir une note (le manuel est ambigu) ; une touche
+  la transpose (référence = première note non-silence de la séquence, ou do central en option).
+- **CLOCK IN** : 4 PPQN par défaut (spec), alors que le manuel v2 indique 2 ; réglable (`clockInPpqn`). Mode horloge
+  (mesure de la période) ou pas à pas (chaque front avance d'un pas). Pas d'horloge MIDI : le transport de la DAW la
+  remplace.
+- **KB VEL OUT** : en lecture, enveloppe d'accent 0..+5 V (H21) ; sinon la vélocité de la voix, comme avant. Le câble
+  KB VEL OUT → CUTOFF IN existe en aperçu dans `Cables` (rendu acid) en attendant la patch bay (phase 7).
+- **Boutons** TAP / TIE / REST / ACCENT : paramètres booléens automatisables, action sur le front montant (TAP devient
+  ACCENT en REC, comme le panneau).
+- **State** : les 3 séquences sont sauvées dans un enfant `SEQUENCES` (texte `note:drapeaux`). Échange avec le thread
+  audio par `juce::SpinLock` en try-lock seulement (jamais d'attente côté audio) et un drapeau atomique.
+- **POLY** : l'arp reste monophonique et tourne sur les voix (allocation normale du moteur).
