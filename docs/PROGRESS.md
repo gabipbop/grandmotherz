@@ -126,7 +126,7 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 ### À faire
 - ~~Checkpoint d'écoute~~ : validé tel quel (H20, H21, swing, transposition).
 
-## Phase 7 — Patch bay : en attente du checkpoint d'écoute (branche `phase-7-patchbay`)
+## Phase 7 — Patch bay : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.7.0`
 
 ### Plan
 - `gmz_core` : `Patch/PatchBay` (topologie : 21 entrées, 16 sorties, 4 mults), adaptée de la PatchBay de DÉDALE.
@@ -150,5 +150,5 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
   et décimation sur 2 canaux : +0,3 point en MONO). pluginval 5 SUCCESS, auval OK.
 
 ### À faire
-- Checkpoint d'écoute (`LISTENING_CHECKLIST.md`, phase 7).
+- ~~Checkpoint d'écoute~~ : validé tel quel (H22, H23, H24).
 - Phase 8 : UI (câbles dessinés, branchement à la souris via `connect` / `disconnect`).

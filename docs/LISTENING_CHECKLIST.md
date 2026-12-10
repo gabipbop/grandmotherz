@@ -130,7 +130,10 @@ Questions :
    préfères que RATE soit un tempo en noires avec des doubles croches ?
 8. **Général** : un clic, une note collée ou un décalage ? Où (fichier et seconde) ?
 
-## Phase 7 — Patch bay (10/12/2026) : en attente
+## Phase 7 — Patch bay (10/12/2026) : validée
+
+**Réponse de Gaby (10/12/2026)** : « ça sound very good ». Les questions sont considérées comme « ok » : H22, H23
+(trémolo jusqu'au silence) et H24 restent tels quels.
 
 Fichiers dans `renders/phase7/` (`build/debug/GmzRender --wav renders/phase7 7`) :
 

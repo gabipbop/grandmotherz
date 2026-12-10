@@ -1,7 +1,7 @@
 # Changelog
 
 ## [0.7.0] — 10/12/2026
-### Phase 7 — Patch bay (en attente du checkpoint d'écoute)
+### Phase 7 — Patch bay (validée à l'écoute par Gaby)
 - Patch bay complète : 21 entrées, 16 sorties, 4 mults (sorties sommées), normalisations cassées par les câbles,
   feedback à un échantillon, évaluation par échantillon au ×4 (FM, sync et S/H à la vitesse audio).
 - HIGH PASS et ATTENUATOR (normalisé à +8 V) enfin utilisables. TRIGGER IN, VCA AMT IN, ENV AMT IN, RATE IN,
