@@ -80,7 +80,8 @@ TEST_CASE("POLY : une voix par note, même note = même voix", "[voices][poly]")
     REQUIRE(a.voice(1).triggerCount == 2);
 }
 
-TEST_CASE("POLY : préfère une voix silencieuse, puis la plus vieille release, puis vole la plus ancienne", "[voices][poly]")
+TEST_CASE("POLY : préfère une voix silencieuse, puis la plus vieille release, puis vole la plus ancienne",
+          "[voices][poly]")
 {
     VoiceAllocator a;
     a.configure(VoiceMode::poly, 2);
