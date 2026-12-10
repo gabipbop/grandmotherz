@@ -180,6 +180,18 @@ forum (voir les sources en fin de spec).
   chaque paramètre suit déjà celle du panneau (lois exponentielles et loi d'enveloppe H6). On ne convertit donc
   rien à la main, et le preset suit la calibration si elle change en phase 10. Le volume n'est pas indiqué sur
   les feuilles : il est réglé à la mesure. Une séquence d'usine va dans l'emplacement choisi par OCT / SEQ.
-- **pluginval 10 en VST3** : le test « Plugin state restoration » échoue au hasard sur des interrupteurs. JUCE ne
-  prévient pas l'hôte pendant `setState` (`inSetState`), et l'hôte VST3 de JUCE garde la valeur brute qu'il avait
-  écrite (par exemple 0,41 pour un interrupteur lu « off »). Le même test passe en AU. Accepté, sans contournement.
+- **pluginval 10 en VST3** : le test « Plugin state restoration » échoue au hasard sur des interrupteurs. Ce n'est
+  pas l'état du plugin. Les hôtes VST3 de JUCE gardent en cache la valeur brute qu'ils écrivent dans un
+  paramètre à crans (0,28 pour un interrupteur que le plugin lit « off »). Le wrapper VST3 de JUCE la garde aussi
+  telle quelle (`Param::setNormalized`), et pendant `setState` il ne prévient pas l'hôte (`inSetState`). Preuves
+  (10/12/2026) :
+  1. Un hôte jetable sur l'hôte VST3 de JUCE 8.0.15 rejoue la séquence du test (valeurs au hasard, sauvegarde,
+     autres valeurs, restauration, comparaison) sur 20 tours. Après chaque restauration, nos 47 paramètres
+     reviennent exactement à leur valeur sauvée : zéro écart du tour 1 au tour 19. Les seuls écarts viennent de
+     valeurs « attendues » encore brutes, lues dans le cache avant toute restauration (tour 0).
+  2. Le paramètre Bypass, créé par le wrapper JUCE et pas par nous, échoue exactement de la même façon.
+  3. En AU, où l'hôte lit la valeur dans le plugin au lieu d'un cache, pluginval 10 passe entièrement.
+  4. Annoncer chaque valeur à l'hôte après `replaceState` ne change rien : la notification est filtrée par
+     `inSetState`.
+  Pour corriger côté plugin, il faudrait des interrupteurs qui gardent la valeur brute au lieu de 0 / 1 : ce
+  serait mentir aux hôtes, qui envoient de toute façon des valeurs à crans. Accepté, sans contournement.

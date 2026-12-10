@@ -189,7 +189,8 @@ L'interface 3D (phase 8) est menée à part avec Gaby ; cette branche ne touche 
 - Bench (release, ×4) : MONO 2,90 % d'un cœur, POLY 8 voix 10,37 %. auval OK.
 - pluginval niveau 10 : AU entièrement validé. En VST3, seul le test de restauration du state échoue, sur des
   interrupteurs choisis au hasard : pluginval leur écrit une valeur sous 0,5 (lue « off »), puis relit le cache de
-  l'hôte VST3 de JUCE au lieu de la valeur du plugin (l'état du plugin, lui, est juste : tests de round trip).
+  l'hôte VST3 de JUCE au lieu de la valeur du plugin. Preuve dans DECISIONS.md (ADR-010) : un hôte JUCE 8 qui
+  rejoue le test retrouve tous nos paramètres après restauration, et le Bypass de JUCE échoue de la même façon.
 
 ### À faire
 - Écoute de la démo des presets par Gaby.
