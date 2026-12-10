@@ -170,7 +170,7 @@ M = {
     "nickel": principled("nickel", (0.74, 0.72, 0.69), metallic=1.0, rough=0.24),
     "hole": principled("trou_jack", (0.003, 0.003, 0.003), rough=0.9),
     "red_on": principled("rouge_allume", (0.85, 0.03, 0.02), rough=0.22, coat=0.5,
-                         emission=(1.0, 0.04, 0.01), strength=0.5),
+                         emission=(1.0, 0.03, 0.005), strength=0.25),
     "red_led": principled("led_rouge", (0.9, 0.05, 0.03), rough=0.15,
                           emission=(1.0, 0.06, 0.02), strength=12.0),
 }
@@ -463,7 +463,7 @@ def jack(name, x, y, label, output=False):
         text(label, x, ly, SILK * 0.9, M["silk"])
 
 
-def toggle(name, x, y, pos, positions, label):
+def toggle(name, x, y, pos, positions, label, spread=0.012, small=0.8):
     """Inverseur horizontal à levier métal et bout blanc ; pos = 0 (gauche), 1, 2."""
     hex_nut(f"{name}_ecrou", x, y, 0.0068, 0.0016, M["nickel"])
     cylinder(f"{name}_canon", 0.004, 0.005, 0.0016, x, y, M["chrome"], bev=0.0002)
@@ -486,9 +486,9 @@ def toggle(name, x, y, pos, positions, label):
     bevel(tip, 0.0007, segs=3, angle=1.0)
     smooth(tip)
     link(tip, M["index"])
-    xs = (-0.012, 0, 0.012) if n == 3 else (-0.009, 0.009)
+    xs = (-spread, 0, spread) if n == 3 else (-spread * 0.75, spread * 0.75)
     for dx, lab in zip(xs, positions):
-        text(lab, x + dx, y - 0.0095, SILK * 0.8, M["silk"])
+        text(lab, x + dx, y - 0.0095, SILK * small, M["silk"])
     text(label, x, y - 0.0155, SILK, M["silk"])
 
 
@@ -583,8 +583,8 @@ def build_full():
     def S(n, px, py, deg, marks, lab):
         selector(n, *P(px, py), deg, marks, lab)
 
-    def T(n, px, py, pos, positions, lab):
-        toggle(n, *P(px, py), pos, positions, lab)
+    def T(n, px, py, pos, positions, lab, **kw):
+        toggle(n, *P(px, py), pos, positions, lab, **kw)
 
     r = 0.0108   # potard standard (rayon du corps ; jupe ≈ 15 mm de rayon, mesuré sur la photo)
     rb = 0.0158  # CUTOFF (jupe ≈ 22 mm)
@@ -596,7 +596,7 @@ def build_full():
     K("k_arp_rate", 150, 175, r, -60, "RATE")
     led("led_arp", *P(154.5, 203))
     T("t_mode", 151, 224.5, 0, ("ARP", "SEQ", "REC"), "MODE")
-    T("t_dir", 151, 259.5, 0, ("ORDER", "FWD/BWD", "RND"), "DIRECTION")
+    T("t_dir", 151, 259.5, 0, ("ORDER", "FWD/BWD", "RND"), "DIRECTION", spread=0.0185, small=0.62)
     T("t_octseq", 151, 295.5, 0, ("1", "2", "3"), "OCT / SEQ")
 
     # MODULATION

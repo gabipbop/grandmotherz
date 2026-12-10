@@ -100,7 +100,7 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
   `docs/reference/panel_black.png`.
 - Priorité actuelle : le son d'abord ; l'UI vient en phase 7.
 
-## Phase 6 — ARP / SEQ : en cours (branche `phase-6-arpseq`)
+## Phase 6 — ARP / SEQ : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.6.0`
 
 ### Plan
 - `gmz_core` : `Sequencer/ArpSeq` (logique pure, sans allocation). Toutes les touches passent par lui : à l'arrêt
@@ -124,4 +124,4 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 - CPU (`GmzRender --bench`, Apple M5) : MONO 2,74 %, POLY 8 voix 10,81 % d'un cœur. pluginval 5 SUCCESS, auval OK.
 
 ### À faire
-- Checkpoint d'écoute (`LISTENING_CHECKLIST.md`, phase 6) : H20, H21, swing, transposition.
+- ~~Checkpoint d'écoute~~ : validé tel quel (H20, H21, swing, transposition).

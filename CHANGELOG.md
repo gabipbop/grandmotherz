@@ -1,7 +1,7 @@
 # Changelog
 
 ## [0.6.0] — 10/12/2026
-### Phase 6 — Arpégiateur / séquenceur (en attente du checkpoint d'écoute)
+### Phase 6 — Arpégiateur / séquenceur (validée à l'écoute par Gaby)
 - ARP (ordre, aller-retour avec ou sans répétition des bouts, aléatoire ; 1–3 octaves ; HOLD) et SEQ / REC :
   3 séquences de 256 pas (note, rest, tie, accent, legato), REC à l'arrêt (efface) ou en direct (remplace),
   transposition par la note jouée.

@@ -99,7 +99,10 @@ Questions :
    sec) te va-t-il ?
 9. **Général** : quelque chose sonne-t-il « reverb numérique » plutôt que « ressort » ? Où (fichier et seconde) ?
 
-## Phase 6 — ARP / SEQ (10/12/2026) : en attente
+## Phase 6 — ARP / SEQ (10/12/2026) : validée
+
+**Réponse de Gaby (10/12/2026)** : « ça a l'air good ». Les questions sont considérées comme « ok » : H20, H21,
+swing, transposition immédiate et horloge interne à 1 pas par battement restent tels quels.
 
 Fichiers dans `renders/phase6/` (`build/debug/GmzRender --wav renders/phase6 6`) :
 
