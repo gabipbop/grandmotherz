@@ -1,0 +1,4 @@
+build/
+docs/reference/
+.DS_Store
+tools/.venv/
