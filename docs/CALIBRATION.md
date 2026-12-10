@@ -1,0 +1,45 @@
+# Calibration
+
+Constantes incertaines du son, toutes dans [`Source/Calibration.h`](../Source/Calibration.h). Chaque ligne dit d'où
+vient la valeur et comment la vérifier. On les ajuste à l'écoute (checkpoints) puis contre des enregistrements du
+hardware (phase 9). Hypothèses numérotées : §17 de la spec.
+
+**Checkpoint de la phase 3 (10/12/2026)** : Gaby a validé à l'écoute les six rendus de `renders/phase3/`
+(« parfait pour les sons, c'est pile ce que je veux »). Toutes les valeurs ci-dessous sont donc **validées à
+l'oreille** en l'état ; elles restent à confronter au hardware en phase 9.
+
+| Constante | Valeur | Origine | Comment la vérifier |
+|---|---|---|---|
+| `glideMaxSeconds` | 5 s | H1 | glide à fond sur une octave, mesurer la durée |
+| `glideMinSeconds` | 1 ms | loi du knob (log 1 ms → 5 s) | à l'oreille : le début de course doit déjà lisser |
+| `fineTuneSemitones` | ±1 demi-ton | H13 | course mesurée du FINE TUNE du hardware |
+| `pitchVarianceMaxCents` | 40 cents | réglages globaux v1.1.3 | — (documenté) |
+| `narrowPulseWidth` | 10 % | H3 | single-cycle enregistré, rapport cyclique |
+| `minPulseWidth` / `maxPulseWidth` | 5 % / 95 % | §4 | — |
+| `osc2RangeSemitones` | ±7 | manuel (défaut du réglage global) | — |
+| `osc2SyncRangeSemitones` | 0 → +24 | H4 | balayage SYNC du hardware, harmoniques en fin de course |
+| `linFmIndexPerVolt` | 0,2 / V | H5 | FM avec une CV connue (phase 7) |
+| `triangleBulge` | 0,06 | §4 « triangle un peu bombé » | spectre harmoniques 1–20 (phase 9) |
+| `vcoBandwidthHz` | 16 kHz | §4 coins arrondis | spectre de la scie au-dessus de 10 kHz |
+| `vcoAcCouplingHz` | 6 Hz | §4 couplage AC | tilt du carré à 30 Hz |
+| `driftCents` / `driftSeconds` | 2,5 cents / 1,5 s | §4 drift léger | battement de deux voix à l'unisson |
+| `mixerLinearTravel` | 0,6 (13 h) | H11 | un VCO seul, monter le niveau, repérer le début de la saturation |
+| `mixerSaturationSoftness` | 0,8 | à l'oreille (rendu 03) | rendu `03_mixer_drive` |
+| `mixerAsymmetry` | 0,08 | §5 « tanh asymétrique léger » | harmonique 2 du mixeur saturé |
+| `noiseLevelVolts` | 3 V | à l'oreille | niveau du bruit face à un VCO |
+| `cutoffMinHz` / `cutoffMaxHz` | 10 Hz / 20 kHz | §6 | — |
+| `selfOscTravel` | 88 % | H12 | position de RESONANCE où le filtre se met à chanter |
+| `maxFeedback` | k = 5 | repris de TORO | amplitude de l'auto-oscillation |
+| `ladderInputVolts` | 5 V | à l'oreille | grognement du filtre avec le mixeur poussé |
+| `envAmtOctaves` | 8 octaves | H14 | ENV AMT à fond, coupure basse, mesurer le balayage |
+| `envLawTravel` / `envLawSeconds` | 2 ms, 0,7 s (9 h), 2,2 s (12 h), 13,3 s (17 h) | mesures publiées (forum du fabricant), H6 pour DECAY et RELEASE | mesurer DECAY et RELEASE sur le hardware |
+| `envPeakVolts` | 8 V | H7 | +ENV OUT (phase 7) |
+| `multiTrigFastSeconds` / `Slow` | 4 ms / 20 ms | §3.1 | — |
+| `hpfMinHz` / `hpfMaxHz` | 20 Hz / 5 kHz | H10 | course du HIGH PASS |
+| `attenuatorNormalVolts` | +8 V | manuel (entrée normalisée) | — |
+| `outputDcBlockHz` | 5 Hz | sécurité | — |
+| `outputClipKnee` | 0,85 | sécurité | ne doit jamais s'entendre en jeu normal |
+
+Valeurs vérifiées par les tests (`ctest`) : justesse 1 V/oct à ±3 cents de do1 à do7, auto-oscillation à ±10 cents
+de la coupure (110 Hz, 440 Hz, 1,76 kHz) et suivi 1:1 à ±10 cents par octave, perte de basses à 50 Hz égale à
+1/(1+k) à ±1 dB, pente de 24 dB/oct ±1,5 dB, temps ADSR à ±8 %, glide LCR/LCT/EXP à ±2 %.

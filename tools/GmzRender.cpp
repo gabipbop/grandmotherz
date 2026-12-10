@@ -1,21 +1,251 @@
 // GmzRender : outils hors temps réel.
-//   GmzRender --ui <dossier>   capture PNG du panneau (taille de base et ×2) pour comparer à la photo de référence
+//   GmzRender --ui <dossier>    capture PNG du panneau (taille de base et ×2) pour comparer à la photo de
+//   référence GmzRender --wav <dossier>   rendus WAV 48 kHz / 24 bits des scénarios d'écoute
+//   (docs/LISTENING_CHECKLIST.md)
+// Les rendus passent par le processor complet (paramètres APVTS, MIDI à l'échantillon, suréchantillonnage
+// ×4).
+#include "Parameters.h"
 #include "PluginProcessor.h"
 #include "UI/Panel.h"
 
+#include <functional>
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <map>
+#include <vector>
 
-int main(int argc, char** argv)
+namespace
 {
-    juce::ScopedJuceInitialiser_GUI gui;
-    if (argc < 3 || juce::String(argv[1]) != "--ui")
-    {
-        std::fprintf(stderr, "usage : GmzRender --ui <dossier>\n");
-        return 1;
-    }
-    const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argv[2]);
-    dir.createDirectory();
+constexpr double rate = 48000.0;
+constexpr int block = 256;
 
+struct Note
+{
+    double on, off;
+    int note;
+};
+
+struct Scenario
+{
+    const char* name;
+    const char* description;
+    double seconds;
+    std::map<std::string, float> params; // valeurs fixes (unités du panneau)
+    std::vector<Note> notes;
+    std::function<void(double, std::map<std::string, float>&)>
+        automation; // valeurs qui bougent dans le temps
+};
+
+void setParam(GrandmotherzProcessor& p, const std::string& id, float value)
+{
+    if (auto* param = p.getState().getParameter(id))
+        param->setValueNotifyingHost(param->convertTo0to1(value));
+    else
+        std::fprintf(stderr, "paramètre inconnu : %s\n", id.c_str());
+}
+
+float lerp(double t, double t0, double t1, float a, float b)
+{
+    const double x = std::clamp((t - t0) / (t1 - t0), 0.0, 1.0);
+    return a + static_cast<float>(x) * (b - a);
+}
+
+std::vector<Scenario> scenarios()
+{
+    std::vector<Scenario> s;
+
+    s.push_back({"01_init",
+                 "Patch init, sans câble : quatre notes graves puis médium.",
+                 6.0,
+                 {},
+                 {{0.0, 0.8, 36}, {1.0, 1.8, 43}, {2.0, 2.8, 48}, {3.0, 4.6, 51}},
+                 nullptr});
+
+    s.push_back(
+        {"02_resonance_sweep",
+         "Do grave tenu, deux scies, RESONANCE de 0 à 100 % en 10 s : les basses s'amincissent puis le "
+         "filtre auto-oscille (KBD TRACK 1:1).",
+         12.0,
+         {{"osc1_wave", 1},
+          {"osc2_wave", 1},
+          {"osc2_freq", 0.01f},
+          {"cutoff", 700.0f},
+          {"kbd_track", 2},
+          {"env_amt", 0.0f},
+          {"sustain", 1.0f},
+          {"release", 0.5f}},
+         {{0.0, 11.0, 36}},
+         [](double t, auto& p) { p["resonance"] = lerp(t, 0.5, 10.5, 0.0f, 1.0f); }});
+
+    s.push_back({"03_mixer_drive",
+                 "La grave tenu, scie + carré 16′, niveaux du mixeur de 0,2 à 1 en 8 s : propre, puis grogne "
+                 "dès 13 h, puis overdrive en butée.",
+                 10.0,
+                 {{"osc1_wave", 1},
+                  {"osc2_wave", 2},
+                  {"osc2_octave", 0},
+                  {"osc2_freq", 0.015f},
+                  {"cutoff", 2500.0f},
+                  {"resonance", 0.3f},
+                  {"env_amt", 0.0f},
+                  {"sustain", 1.0f}},
+                 {{0.0, 9.5, 33}},
+                 [](double t, auto& p)
+                 {
+                     p["mix_osc1"] = lerp(t, 0.5, 8.5, 0.2f, 1.0f);
+                     p["mix_osc2"] = lerp(t, 0.5, 8.5, 0.2f, 1.0f);
+                 }});
+
+    s.push_back({"04_sync_sweep",
+                 "SYNC allumé, OSC 2 en scie seul, FREQUENCY de −1 à +1 en 8 s (0 → +24 demi-tons au-dessus "
+                 "d'OSC 1) : balayage d'harmoniques typique du sync dur.",
+                 10.0,
+                 {{"osc_sync", 1},
+                  {"osc2_wave", 1},
+                  {"osc2_octave", 1},
+                  {"osc1_octave", 2},
+                  {"mix_osc1", 0.0f},
+                  {"mix_osc2", 0.6f},
+                  {"cutoff", 8000.0f},
+                  {"resonance", 0.15f},
+                  {"env_amt", 0.0f},
+                  {"sustain", 1.0f}},
+                 {{0.0, 9.5, 48}},
+                 [](double t, auto& p) { p["osc2_freq"] = lerp(t, 0.5, 8.5, -1.0f, 1.0f); }});
+
+    // Basse dub techno : 120 BPM, croches, legato glide sur les notes liées.
+    std::vector<Note> dub;
+    const double step = 0.25;
+    struct Step
+    {
+        int note;
+        double length; // en pas ; > 1 = lié à la suivante (glide)
+    };
+    const std::vector<Step> bar = {{29, 0.6}, {-1, 1}, {29, 0.6}, {41, 1.3},
+                                   {29, 0.6}, {-1, 1}, {36, 1.3}, {34, 0.8}};
+    for (int rep = 0; rep < 4; ++rep)
+        for (std::size_t i = 0; i < bar.size(); ++i)
+            if (bar[i].note >= 0)
+            {
+                const double on = (static_cast<double>(rep) * 8.0 + static_cast<double>(i)) * step;
+                dub.push_back({on, on + bar[i].length * step, bar[i].note});
+            }
+    s.push_back(
+        {"05_dub_bass",
+         "Basse dub techno à 120 BPM : deux scies 16′ légèrement désaccordées, filtre bas et résonant, "
+         "decay court, glide seulement sur les notes liées (Legato Glide).",
+         8.5,
+         {{"osc1_wave", 1},
+          {"osc2_wave", 2},
+          {"osc2_octave", 0},
+          {"osc2_freq", 0.02f},
+          {"mix_osc1", 0.55f},
+          {"mix_osc2", 0.45f},
+          {"cutoff", 160.0f},
+          {"resonance", 0.55f},
+          {"env_amt", 0.32f},
+          {"attack", 0.002f},
+          {"decay", 0.35f},
+          {"sustain", 0.15f},
+          {"release", 0.12f},
+          {"glide", 0.55f},
+          {"legato_glide", 1},
+          {"kbd_track", 1}},
+         dub,
+         nullptr});
+
+    s.push_back(
+        {"06_poly_chord",
+         "Mode POLY (6 voix) : accord de do mineur 9 puis la♭ maj7, attaques et releases lentes, drift "
+         "indépendant par voix.",
+         12.0,
+         {{"voice_mode", 1},
+          {"poly_voices", 6},
+          {"osc1_octave", 2},
+          {"osc1_wave", 1},
+          {"osc2_octave", 1},
+          {"osc2_wave", 1},
+          {"osc2_freq", 0.012f},
+          {"cutoff", 900.0f},
+          {"resonance", 0.3f},
+          {"env_amt", 0.25f},
+          {"attack", 0.35f},
+          {"decay", 1.5f},
+          {"sustain", 0.7f},
+          {"release", 1.6f}},
+         {{0.0, 4.0, 48},
+          {0.0, 4.0, 51},
+          {0.0, 4.0, 55},
+          {0.0, 4.0, 62},
+          {5.0, 9.0, 44},
+          {5.0, 9.0, 48},
+          {5.0, 9.0, 51},
+          {5.0, 9.0, 55}},
+         nullptr});
+    return s;
+}
+
+int renderWavs(const juce::File& dir)
+{
+    for (const auto& sc : scenarios())
+    {
+        GrandmotherzProcessor p;
+        p.setPlayConfigDetails(0, 2, rate, block);
+        auto params = sc.params;
+        for (const auto& [id, v] : params)
+            setParam(p, id, v);
+        p.prepareToPlay(rate, block);
+
+        const int total = static_cast<int>(sc.seconds * rate);
+        juce::AudioBuffer<float> out(2, total);
+        juce::AudioBuffer<float> buf(2, block);
+        for (int start = 0; start < total; start += block)
+        {
+            const int len = std::min(block, total - start);
+            const double t = start / rate;
+            if (sc.automation)
+            {
+                sc.automation(t, params);
+                for (const auto& [id, v] : params)
+                    setParam(p, id, v);
+            }
+            juce::MidiBuffer midi;
+            for (const auto& n : sc.notes)
+            {
+                const int on = static_cast<int>(n.on * rate), off = static_cast<int>(n.off * rate);
+                if (on >= start && on < start + len)
+                    midi.addEvent(juce::MidiMessage::noteOn(1, n.note, 0.8f), on - start);
+                if (off >= start && off < start + len)
+                    midi.addEvent(juce::MidiMessage::noteOff(1, n.note), off - start);
+            }
+            buf.setSize(2, len, false, false, true);
+            p.processBlock(buf, midi);
+            for (int ch = 0; ch < 2; ++ch)
+                out.copyFrom(ch, start, buf, ch, 0, len);
+        }
+
+        const auto file = dir.getChildFile(juce::String(sc.name) + ".wav");
+        file.deleteFile();
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(file);
+        juce::WavAudioFormat wav;
+        auto writer = wav.createWriterFor(
+            stream,
+            juce::AudioFormatWriterOptions{}.withSampleRate(rate).withNumChannels(2).withBitsPerSample(24));
+        if (writer == nullptr || !writer->writeFromAudioSampleBuffer(out, 0, total))
+            return 3;
+
+        const float peak = out.getMagnitude(0, 0, total);
+        const float rmsLevel = out.getRMSLevel(0, 0, total);
+        std::printf("%-20s crête %6.1f dBFS  RMS %6.1f dBFS  %s\n", sc.name,
+                    static_cast<double>(juce::Decibels::gainToDecibels(peak)),
+                    static_cast<double>(juce::Decibels::gainToDecibels(rmsLevel)),
+                    file.getFullPathName().toRawUTF8());
+    }
+    return 0;
+}
+
+int renderUi(const juce::File& dir)
+{
     for (int factor : {1, 2})
     {
         gmz::ui::Panel panel;
@@ -30,4 +260,19 @@ int main(int argc, char** argv)
         std::printf("%s\n", file.getFullPathName().toRawUTF8());
     }
     return 0;
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    const juce::String mode = argc >= 3 ? juce::String(argv[1]) : juce::String();
+    if (mode != "--ui" && mode != "--wav")
+    {
+        std::fprintf(stderr, "usage : GmzRender --ui <dossier> | --wav <dossier>\n");
+        return 1;
+    }
+    const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argv[2]);
+    dir.createDirectory();
+    return mode == "--ui" ? renderUi(dir) : renderWavs(dir);
 }

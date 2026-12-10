@@ -8,8 +8,8 @@ namespace colours
 {
 const juce::Colour panel{0xff0a0a0a};
 const juce::Colour panelEdge{0xff050505};
-const juce::Colour silk{0xffc9c9c9};     // sérigraphie gris clair
-const juce::Colour frame{0xff8c8c8c};    // liseré des modules
+const juce::Colour silk{0xffc9c9c9};  // sérigraphie gris clair
+const juce::Colour frame{0xff8c8c8c}; // liseré des modules
 const juce::Colour redOn{0xffe0301e};
 const juce::Colour redOff{0xff7a1a12};
 const juce::Colour wheel{0xfff2f2f2};
@@ -28,9 +28,9 @@ struct Module
 
 // Proportions relevées sur la photo de l'édition noire (docs/reference/panel_black.png).
 constexpr Module modules[] = {
-    {"ARP/SEQ", 118, 188, 85, 322},    {"MODULATION", 191, 318, 85, 322}, {"OSCILLATORS", 322, 450, 85, 322},
-    {"MIXER", 453, 520, 85, 322},      {"UTILITIES", 523, 590, 85, 322},  {"FILTER", 594, 720, 85, 322},
-    {"ENVELOPE", 724, 850, 85, 322},   {"OUTPUT", 855, 920, 85, 250},     {"SPRING REVERB", 855, 920, 255, 322},
+    {"ARP/SEQ", 118, 188, 85, 322},  {"MODULATION", 191, 318, 85, 322}, {"OSCILLATORS", 322, 450, 85, 322},
+    {"MIXER", 453, 520, 85, 322},    {"UTILITIES", 523, 590, 85, 322},  {"FILTER", 594, 720, 85, 322},
+    {"ENVELOPE", 724, 850, 85, 322}, {"OUTPUT", 855, 920, 85, 250},     {"SPRING REVERB", 855, 920, 255, 322},
 };
 
 constexpr float photoLeft = 110.0f;
@@ -63,9 +63,10 @@ void Panel::paint(juce::Graphics& g)
     const auto scale = static_cast<float>(getWidth()) / static_cast<float>(baseWidth);
     g.addTransform(juce::AffineTransform::scale(scale));
 
-    const juce::Rectangle<float> all{0.0f, 0.0f, static_cast<float>(baseWidth), static_cast<float>(baseHeight)};
-    g.setGradientFill(juce::ColourGradient(colours::panel.brighter(0.015f), 0.0f, 0.0f, colours::panel,
-                                           0.0f, all.getHeight(), false));
+    const juce::Rectangle<float> all{0.0f, 0.0f, static_cast<float>(baseWidth),
+                                     static_cast<float>(baseHeight)};
+    g.setGradientFill(juce::ColourGradient(colours::panel.brighter(0.015f), 0.0f, 0.0f, colours::panel, 0.0f,
+                                           all.getHeight(), false));
     g.fillAll();
     g.setColour(colours::panelEdge);
     g.drawRect(all, 3.0f);
@@ -84,7 +85,8 @@ void Panel::paintModules(juce::Graphics& g) const
 
 void Panel::paintNameBand(juce::Graphics& g) const
 {
-    const juce::Rectangle<float> band{margin, moduleBottom + 4.0f, baseWidth - 2.0f * margin, bandHeight - 8.0f};
+    const juce::Rectangle<float> band{margin, moduleBottom + 4.0f, baseWidth - 2.0f * margin,
+                                      bandHeight - 8.0f};
     g.setColour(colours::frame);
     g.drawRoundedRectangle(band, 4.0f, 1.2f);
 
@@ -133,8 +135,8 @@ void Panel::paintLeftHand(juce::Graphics& g) const
     const char* alt[] = {"(TIE)", "(REST)", "(ACCENT)"};
     for (int i = 0; i < 3; ++i)
     {
-        const juce::Rectangle<float> b{area.getX() + 70.0f + static_cast<float>(i) * 40.0f, area.getY() + 20.0f,
-                                       32.0f, 26.0f};
+        const juce::Rectangle<float> b{area.getX() + 70.0f + static_cast<float>(i) * 40.0f,
+                                       area.getY() + 20.0f, 32.0f, 26.0f};
         g.setColour(i == 0 ? colours::redOn : colours::redOff);
         g.fillRoundedRectangle(b, 2.0f);
         g.setColour(colours::silk);
@@ -148,8 +150,8 @@ void Panel::paintLeftHand(juce::Graphics& g) const
     const char* wheels[] = {"PITCH", "MOD"};
     for (int i = 0; i < 2; ++i)
     {
-        const juce::Rectangle<float> w{area.getX() + 205.0f + static_cast<float>(i) * 44.0f, area.getY() + 14.0f,
-                                       20.0f, area.getHeight() - 42.0f};
+        const juce::Rectangle<float> w{area.getX() + 205.0f + static_cast<float>(i) * 44.0f,
+                                       area.getY() + 14.0f, 20.0f, area.getHeight() - 42.0f};
         g.setColour(juce::Colours::black);
         g.fillRoundedRectangle(w.expanded(4.0f), 4.0f);
         g.setColour(colours::wheel);
@@ -166,11 +168,12 @@ void Panel::paintLeftHand(juce::Graphics& g) const
 void Panel::paintRearRow(juce::Graphics& g) const
 {
     const float x = margin + 310.0f;
-    const juce::Rectangle<float> area{x, bottomTop + 4.0f, baseWidth - margin - x, baseHeight - bottomTop - 14.0f};
+    const juce::Rectangle<float> area{x, bottomTop + 4.0f, baseWidth - margin - x,
+                                      baseHeight - bottomTop - 14.0f};
     drawFrame(g, area, "REAR PANEL");
 
-    const char* jacks[] = {"FINE TUNE", "CLOCK IN", "ON / OFF IN", "RESET IN", "CLOCK OUT", "EURORACK OUT",
-                           "REVERB OUT", "INSTRUMENT IN"};
+    const char* jacks[] = {"FINE TUNE", "CLOCK IN",     "ON / OFF IN", "RESET IN",
+                           "CLOCK OUT", "EURORACK OUT", "REVERB OUT",  "INSTRUMENT IN"};
     const bool isOutput[] = {false, false, false, false, true, true, true, false};
     const float step = area.getWidth() / 8.0f;
     for (int i = 0; i < 8; ++i)

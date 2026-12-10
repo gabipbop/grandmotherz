@@ -1,0 +1,113 @@
+#pragma once
+
+#include "DSP/Adsr.h"
+#include "DSP/Glide.h"
+#include "DSP/Ladder.h"
+#include "DSP/Utilities.h"
+#include "DSP/Vco.h"
+
+#include <cstdint>
+
+// Une voix complète (§3.5) : glide, OSC 1 et OSC 2 (sync, LIN FM, PWM), bruit, mixeur, ladder, ADSR, VCA.
+// Normalisations câblées en dur (§2) : KB CV → OSC 1+2 et KBD TRACK, OSC/NOISE → mixeur → filtre → VCA,
+// GATE → ADSR. En MONO une seule voix sert ; en POLY chaque note a la sienne, avec son drift et sa
+// Pitch Variance indépendants.
+namespace gmz
+{
+enum class VcaMode
+{
+    env,
+    kbRelease,
+    drone
+};
+
+// Réglages globaux du firmware 1.1.3 qui touchent la voix (state, non automatisables).
+struct VoiceSettings
+{
+    dsp::GlideType glideType = dsp::GlideType::lcr;
+    bool gatedGlide = true;
+    bool multiTrigSlow = false;
+    float pitchVarianceCents = 0.0f; // 0 = off, jusqu'à ±40 cents
+    bool drift = true;
+};
+
+// Valeurs du panneau, déjà lissées et converties, communes à toutes les voix pour un échantillon.
+struct VoiceFrame
+{
+    float osc1Octave = -1.0f; // octaves (32′ = −2 … 4′ = +1, 8′ = 0)
+    float osc2Octave = 0.0f;  // octaves (16′ = −1 … 2′ = +2)
+    float osc2Semitones = 0.0f;
+    float fineSemitones = 0.0f;
+    dsp::Wave osc1Wave = dsp::Wave::saw;
+    dsp::Wave osc2Wave = dsp::Wave::square;
+    bool sync = false;
+    float mixOsc1 = 0.5f, mixOsc2 = 0.5f, mixNoise = 0.0f;
+    float cutoffVolts = 0.0f; // knob CUTOFF en volts (1 V/oct)
+    float resonance = 0.2f;
+    float kbdTrack = 0.5f; // 0, 0,5 ou 1
+    float envAmtOctaves = 0.0f;
+    VcaMode vcaMode = VcaMode::env;
+    // Entrées de patch (phase 7) : 0 V sans câble.
+    float linFmVolts = 0.0f;
+    float pwmVolts = 0.0f;
+};
+
+class Voice
+{
+public:
+    void prepare(double sampleRate, uint32_t seed) noexcept;
+    void reset() noexcept;
+    void setEnvelope(float attack, float decay, float sustain, float release) noexcept;
+
+    // Événements venus de l'allocateur.
+    //  legato : une autre touche était tenue (sert au Legato Glide)
+    //  gapSeconds : coupure du gate avant la relance (Multi Trig), 0 = relance immédiate
+    void startNote(int note, bool legato, float gapSeconds, float glideSeconds, bool legatoGlide,
+                   const VoiceSettings& s) noexcept;
+    void changeNote(int note, float glideSeconds,
+                    const VoiceSettings& s) noexcept; // legato sans redéclenchement
+    void release() noexcept;
+
+    float processSample(const VoiceFrame& f, const VoiceSettings& s) noexcept;
+
+    bool isSounding(VcaMode mode) const noexcept;
+    bool isGateOn() const noexcept { return gate; }
+    int getNote() const noexcept { return note; }
+    float keyboardVolts() const noexcept { return glide.value(); }
+
+private:
+    struct Drift
+    {
+        dsp::Rng rng;
+        float target = 0.0f, value = 0.0f, coeff = 0.0f;
+        int counter = 0, period = 1;
+        float processSample() noexcept
+        {
+            if (--counter <= 0)
+            {
+                counter = period;
+                target = rng.bipolar();
+            }
+            value += coeff * (target - value);
+            return value;
+        }
+    };
+
+    void newVariance(const VoiceSettings& s) noexcept;
+    void glideTo(int newNote, float glideSeconds, bool allowGlide, const VoiceSettings& s) noexcept;
+
+    double sr = 192000.0;
+    dsp::Vco osc1, osc2;
+    dsp::Rng noise{1u};
+    dsp::Rng variance{2u};
+    Drift drift1, drift2;
+    dsp::Glide glide;
+    dsp::Ladder ladder;
+    dsp::Adsr env;   // ADSR : filtre, et VCA en mode ENV
+    dsp::Adsr kbEnv; // VCA en mode KB RLS : attaque instantanée, release de l'ADSR
+    int note = -1;
+    bool gate = false;
+    int gapSamples = 0;
+    float varianceSemitones = 0.0f;
+};
+} // namespace gmz

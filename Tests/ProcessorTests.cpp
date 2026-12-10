@@ -10,21 +10,41 @@ int main(int argc, char* argv[])
     return Catch::Session().run(argc, argv);
 }
 
-TEST_CASE("Le processor se charge, accepte le MIDI et sort du silence", "[processor]")
+TEST_CASE("Le processor se tait sans note et sonne avec le patch init", "[processor]")
 {
     GrandmotherzProcessor p;
     p.setPlayConfigDetails(0, 2, 48000.0, 512);
     p.prepareToPlay(48000.0, 512);
 
     juce::AudioBuffer<float> buffer(2, 512);
-    buffer.clear();
     juce::MidiBuffer midi;
-    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 0);
     p.processBlock(buffer, midi);
+    REQUIRE(buffer.getMagnitude(0, 512) == 0.0f);
 
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 100);
+    float peak = 0.0f;
+    for (int block = 0; block < 20; ++block)
+    {
+        p.processBlock(buffer, midi);
+        midi.clear();
+        peak = std::max(peak, buffer.getMagnitude(0, 512));
+        REQUIRE(buffer.getMagnitude(1, 512) == buffer.getMagnitude(0, 512)); // mono dupliqué
+    }
     REQUIRE(p.getVoices().voice(0).gate);
     REQUIRE(p.getVoices().voice(0).note == 60);
-    REQUIRE(buffer.getMagnitude(0, 512) == 0.0f);
+    REQUIRE(peak > 0.05f);
+    REQUIRE(peak < 1.0f);
+}
+
+TEST_CASE("Le processor accepte un bloc plus grand que prévu", "[processor]")
+{
+    GrandmotherzProcessor p;
+    p.prepareToPlay(48000.0, 64);
+    juce::AudioBuffer<float> buffer(2, 1000);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 48, 0.8f), 900);
+    p.processBlock(buffer, midi);
+    REQUIRE(p.getVoices().voice(0).note == 48);
 }
 
 TEST_CASE("Le mode POLY répartit les notes sur plusieurs voix", "[processor]")

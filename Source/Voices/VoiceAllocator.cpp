@@ -85,7 +85,8 @@ int VoiceAllocator::pickPolyVoice(int note) const noexcept
     for (int i = 0; i < numVoices; ++i)
     {
         const auto& v = voices[static_cast<std::size_t>(i)];
-        if (!v.gate && v.silent && (best < 0 || v.releasedAt < voices[static_cast<std::size_t>(best)].releasedAt))
+        if (!v.gate && v.silent &&
+            (best < 0 || v.releasedAt < voices[static_cast<std::size_t>(best)].releasedAt))
             best = i;
     }
     if (best >= 0)
@@ -117,8 +118,10 @@ int VoiceAllocator::monoSelect() const noexcept
         best = 0;
         for (int i = 1; i < heldCount; ++i)
         {
-            const bool better = priority == NotePriority::low ? held[static_cast<std::size_t>(i)].note < held[static_cast<std::size_t>(best)].note
-                                                              : held[static_cast<std::size_t>(i)].note > held[static_cast<std::size_t>(best)].note;
+            const bool better =
+                priority == NotePriority::low
+                    ? held[static_cast<std::size_t>(i)].note < held[static_cast<std::size_t>(best)].note
+                    : held[static_cast<std::size_t>(i)].note > held[static_cast<std::size_t>(best)].note;
             if (better)
                 best = i;
         }

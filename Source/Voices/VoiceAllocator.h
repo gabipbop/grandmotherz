@@ -27,13 +27,13 @@ enum class NotePriority
 
 struct VoiceState
 {
-    int note = -1;            // note jouée (-1 = jamais utilisée)
-    float velocity = 0.0f;    // 0..1
-    bool gate = false;        // touche tenue
-    bool silent = true;       // signalé par le moteur quand la release est finie
+    int note = -1;             // note jouée (-1 = jamais utilisée)
+    float velocity = 0.0f;     // 0..1
+    bool gate = false;         // touche tenue
+    bool silent = true;        // signalé par le moteur quand la release est finie
     uint32_t triggerCount = 0; // incrémenté à chaque (re)déclenchement de l'enveloppe
-    uint64_t startedAt = 0;   // horodatage logique du dernier noteOn
-    uint64_t releasedAt = 0;  // horodatage logique du dernier noteOff
+    uint64_t startedAt = 0;    // horodatage logique du dernier noteOn
+    uint64_t releasedAt = 0;   // horodatage logique du dernier noteOff
 };
 
 class VoiceAllocator

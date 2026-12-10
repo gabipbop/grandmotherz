@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(GRANDMOTHERZ VERSION 0.1.0 LANGUAGES C CXX)
+project(GRANDMOTHERZ VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,7 +51,11 @@ if(GMZ_BUILD_TESTS)
 endif()
 
 # Cœur pur (aucun JUCE) : DSP, notes, séquenceur, patch bay, moteur. Partagé par le plugin, les tests et les outils.
-add_library(gmz_core STATIC Source/Core.cpp Source/Voices/VoiceAllocator.cpp)
+add_library(gmz_core STATIC
+    Source/Core.cpp
+    Source/Voices/VoiceAllocator.cpp
+    Source/Engine/Voice.cpp
+    Source/Engine/Engine.cpp)
 target_include_directories(gmz_core PUBLIC Source)
 target_link_libraries(gmz_core PRIVATE gmz_warnings)
 
@@ -106,12 +110,16 @@ function(gmz_link_processor target)
     target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:Grandmotherz,COMPILE_DEFINITIONS>)
 endfunction()
 
-# GmzRender : capture PNG du panneau (et plus tard rendus WAV des scénarios d'écoute).
+# GmzRender : capture PNG du panneau et rendus WAV des scénarios d'écoute.
 add_executable(GmzRender tools/GmzRender.cpp)
 gmz_link_processor(GmzRender)
 
 if(GMZ_BUILD_TESTS)
-    add_executable(GmzTests Tests/PitchTests.cpp Tests/VoiceAllocatorTests.cpp)
+    add_executable(GmzTests
+        Tests/PitchTests.cpp
+        Tests/VoiceAllocatorTests.cpp
+        Tests/DspTests.cpp
+        Tests/EngineTests.cpp)
     target_link_libraries(GmzTests PRIVATE gmz_core gmz_warnings Catch2::Catch2WithMain)
     catch_discover_tests(GmzTests)
 

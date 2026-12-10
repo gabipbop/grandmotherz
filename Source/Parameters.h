@@ -1,24 +1,108 @@
 #pragma once
 
+#include "Calibration.h"
+#include "DSP/Adsr.h"
+
+#include <cmath>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 // IDs APVTS en snake_case, jamais renommés après la v1 (§14 de la spec).
-// Le squelette ne déclare que les réglages structurants ; les modules arrivent phase par phase.
+// Les modules arrivent phase par phase : phase 3 = voix (glide, VCO, mixeur, filtre, ADSR, VCA, utilitaires).
 namespace gmz::params
 {
+inline constexpr const char* glide = "glide";
+inline constexpr const char* legatoGlide = "legato_glide";
+inline constexpr const char* osc1Octave = "osc1_octave";
+inline constexpr const char* osc1Wave = "osc1_wave";
+inline constexpr const char* osc2Octave = "osc2_octave";
+inline constexpr const char* osc2Freq = "osc2_freq";
+inline constexpr const char* osc2Wave = "osc2_wave";
+inline constexpr const char* oscSync = "osc_sync";
+inline constexpr const char* fineTune = "fine_tune";
+inline constexpr const char* mixOsc1 = "mix_osc1";
+inline constexpr const char* mixOsc2 = "mix_osc2";
+inline constexpr const char* mixNoise = "mix_noise";
+inline constexpr const char* cutoff = "cutoff";
+inline constexpr const char* resonance = "resonance";
+inline constexpr const char* kbdTrack = "kbd_track";
+inline constexpr const char* envAmt = "env_amt";
+inline constexpr const char* attack = "attack";
+inline constexpr const char* decay = "decay";
+inline constexpr const char* sustain = "sustain";
+inline constexpr const char* release = "release";
+inline constexpr const char* vcaMode = "vca_mode";
+inline constexpr const char* hpfCutoff = "hpf_cutoff";
+inline constexpr const char* attenuator = "attenuator";
+inline constexpr const char* volume = "volume";
 inline constexpr const char* voiceMode = "voice_mode";
 inline constexpr const char* polyVoices = "poly_voices";
-inline constexpr const char* volume = "volume";
+
+// Plage exponentielle (knob ↔ Hz) : la course de l'automation suit celle du knob du panneau.
+inline juce::NormalisableRange<float> expRange(float lo, float hi)
+{
+    return {lo, hi, [](float a, float b, float x) { return a * std::pow(b / a, x); },
+            [](float a, float b, float v) { return std::log(v / a) / std::log(b / a); }};
+}
+
+// Temps d'enveloppe en secondes, avec la loi mesurée des knobs (H6).
+inline juce::NormalisableRange<float> envelopeRange()
+{
+    return {cal::envLawSeconds[0], cal::envLawSeconds[3],
+            [](float, float, float x) { return dsp::Adsr::secondsForKnob(x); },
+            [](float, float, float v) { return dsp::Adsr::knobForSeconds(v); }};
+}
 
 inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
 {
     using namespace juce;
+    using Float = AudioParameterFloat;
+    using Choice = AudioParameterChoice;
+    using Bool = AudioParameterBool;
+    const NormalisableRange<float> unit{0.0f, 1.0f};
+    const NormalisableRange<float> bipolar{-1.0f, 1.0f};
+    const StringArray waves{"TRI", "SAW", "SQR", "PULSE"};
+
+    const auto seconds = AudioParameterFloatAttributes().withStringFromValueFunction(
+        [](float v, int)
+        { return v < 1.0f ? String(roundToInt(v * 1000.0f)) + " ms" : String(v, 2) + " s"; });
+    const auto hertz = AudioParameterFloatAttributes().withStringFromValueFunction(
+        [](float v, int)
+        { return v < 1000.0f ? String(roundToInt(v)) + " Hz" : String(v / 1000.0f, 2) + " kHz"; });
+
     AudioProcessorValueTreeState::ParameterLayout layout;
-    layout.add(std::make_unique<AudioParameterChoice>(ParameterID{voiceMode, 1}, "Voice Mode",
-                                                      StringArray{"MONO", "POLY"}, 0));
-    layout.add(std::make_unique<AudioParameterInt>(ParameterID{polyVoices, 1}, "Poly Voices", 2, 8, 6));
-    layout.add(std::make_unique<AudioParameterFloat>(ParameterID{volume, 1}, "Volume",
-                                                     NormalisableRange<float>(0.0f, 1.0f), 0.7f));
+    const auto add = [&layout](auto p) { layout.add(std::move(p)); };
+
+    add(std::make_unique<Float>(ParameterID{glide, 1}, "Glide", unit, 0.0f));
+    add(std::make_unique<Bool>(ParameterID{legatoGlide, 1}, "Legato Glide", false));
+    add(std::make_unique<Choice>(ParameterID{osc1Octave, 1}, "Osc 1 Octave",
+                                 StringArray{"32'", "16'", "8'", "4'"}, 1));
+    add(std::make_unique<Choice>(ParameterID{osc1Wave, 1}, "Osc 1 Wave", waves, 1));
+    add(std::make_unique<Choice>(ParameterID{osc2Octave, 1}, "Osc 2 Octave",
+                                 StringArray{"16'", "8'", "4'", "2'"}, 1));
+    add(std::make_unique<Float>(ParameterID{osc2Freq, 1}, "Osc 2 Frequency", bipolar, 0.0f));
+    add(std::make_unique<Choice>(ParameterID{osc2Wave, 1}, "Osc 2 Wave", waves, 2));
+    add(std::make_unique<Bool>(ParameterID{oscSync, 1}, "Sync", false));
+    add(std::make_unique<Float>(ParameterID{fineTune, 1}, "Fine Tune", bipolar, 0.0f));
+    add(std::make_unique<Float>(ParameterID{mixOsc1, 1}, "Mixer Osc 1", unit, 0.5f));
+    add(std::make_unique<Float>(ParameterID{mixOsc2, 1}, "Mixer Osc 2", unit, 0.5f));
+    add(std::make_unique<Float>(ParameterID{mixNoise, 1}, "Mixer Noise", unit, 0.0f));
+    add(std::make_unique<Float>(ParameterID{cutoff, 1}, "Cutoff",
+                                expRange(cal::cutoffMinHz, cal::cutoffMaxHz), 1200.0f, hertz));
+    add(std::make_unique<Float>(ParameterID{resonance, 1}, "Resonance", unit, 0.2f));
+    add(std::make_unique<Choice>(ParameterID{kbdTrack, 1}, "Kbd Track", StringArray{"OFF", "1:2", "1:1"}, 1));
+    add(std::make_unique<Float>(ParameterID{envAmt, 1}, "Envelope Amt", bipolar, 0.4f));
+    add(std::make_unique<Float>(ParameterID{attack, 1}, "Attack", envelopeRange(), 0.005f, seconds));
+    add(std::make_unique<Float>(ParameterID{decay, 1}, "Decay", envelopeRange(), 0.4f, seconds));
+    add(std::make_unique<Float>(ParameterID{sustain, 1}, "Sustain", unit, 0.6f));
+    add(std::make_unique<Float>(ParameterID{release, 1}, "Release", envelopeRange(), 0.3f, seconds));
+    add(std::make_unique<Choice>(ParameterID{vcaMode, 1}, "VCA Mode", StringArray{"ENV", "KB RLS", "DRONE"},
+                                 0));
+    add(std::make_unique<Float>(ParameterID{hpfCutoff, 1}, "High Pass",
+                                expRange(cal::hpfMinHz, cal::hpfMaxHz), 100.0f, hertz));
+    add(std::make_unique<Float>(ParameterID{attenuator, 1}, "Attenuator", bipolar, 0.0f));
+    add(std::make_unique<Float>(ParameterID{volume, 1}, "Volume", unit, 0.7f));
+    add(std::make_unique<Choice>(ParameterID{voiceMode, 1}, "Voice Mode", StringArray{"MONO", "POLY"}, 0));
+    add(std::make_unique<AudioParameterInt>(ParameterID{polyVoices, 1}, "Poly Voices", 2, 8, 6));
     return layout;
 }
 } // namespace gmz::params
