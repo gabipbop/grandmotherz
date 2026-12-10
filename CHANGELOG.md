@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0] — 10/12/2026
+### Phase 6 — Arpégiateur / séquenceur (validée à l'écoute par Gaby)
+- ARP (ordre, aller-retour avec ou sans répétition des bouts, aléatoire ; 1–3 octaves ; HOLD) et SEQ / REC :
+  3 séquences de 256 pas (note, rest, tie, accent, legato), REC à l'arrêt (efface) ou en direct (remplace),
+  transposition par la note jouée.
+- Horloges : transport de la DAW (divisions paires, pointées, triolets), CLOCK IN (horloge ou pas à pas), TAP tempo,
+  horloge interne 20–280 ; swing. GATE / KB / CLOCK OUT, ON/OFF IN et RESET IN prêts pour la patch bay.
+- Enveloppe d'accent sur KB VEL OUT. En POLY, l'arp tourne sur les voix.
+- Paramètres `arp_rate`, `arp_triplet`, `arp_mode`, `arp_direction`, `arp_oct_seq`, `arp_play`, `arp_hold`,
+  `arp_tap`, `arp_tie`, `arp_rest`, `arp_accent` ; séquences sauvées dans le state.
+- `GmzRender --wav <dossier> 6` : 5 rendus d'écoute.
+
 ## [0.5.0] — 10/12/2026
 ### Phase 5 — Reverb à ressort (validée à l'écoute par Gaby)
 - Cuve à 2 ressorts (modèle paramétrique de Välimäki, Parker et Abel) : transducteur 100 Hz–5 kHz, driver saturé,

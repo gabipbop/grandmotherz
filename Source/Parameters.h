@@ -46,6 +46,17 @@ inline constexpr const char* pitchWheel = "pitch_wheel";
 inline constexpr const char* modWheel = "mod_wheel";
 inline constexpr const char* reverbMix = "reverb_mix";
 inline constexpr const char* reverbShock = "reverb_shock";
+inline constexpr const char* arpRate = "arp_rate";
+inline constexpr const char* arpTriplet = "arp_triplet";
+inline constexpr const char* arpMode = "arp_mode";
+inline constexpr const char* arpDirection = "arp_direction";
+inline constexpr const char* arpOctSeq = "arp_oct_seq";
+inline constexpr const char* arpPlay = "arp_play";
+inline constexpr const char* arpHold = "arp_hold";
+inline constexpr const char* arpTap = "arp_tap";
+inline constexpr const char* arpTie = "arp_tie";
+inline constexpr const char* arpRest = "arp_rest";
+inline constexpr const char* arpAccent = "arp_accent";
 
 // Plage exponentielle (knob ↔ Hz) : la course de l'automation suit celle du knob du panneau.
 inline juce::NormalisableRange<float> expRange(float lo, float hi)
@@ -135,6 +146,21 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     // Reverb à ressort (§8, §9) : MIX, et le choc (bouton : chaque passage à « on » fait claquer la cuve).
     add(std::make_unique<Float>(ParameterID{reverbMix, 1}, "Reverb Mix", unit, 0.15f));
     add(std::make_unique<Bool>(ParameterID{reverbShock, 1}, "Reverb Shock", false));
+
+    // ARP / SEQ (§12). RATE : 20–280 pas/min en interne, division du tempo quand l'horloge est externe.
+    add(std::make_unique<Float>(ParameterID{arpRate, 1}, "Arp Rate", unit, (120.0f - 20.0f) / 260.0f));
+    add(std::make_unique<Bool>(ParameterID{arpTriplet, 1}, "Arp Triplet", false));
+    add(std::make_unique<Choice>(ParameterID{arpMode, 1}, "Arp Mode", StringArray{"ARP", "SEQ", "REC"}, 0));
+    add(std::make_unique<Choice>(ParameterID{arpDirection, 1}, "Arp Direction",
+                                 StringArray{"ORDR", "FWD/BKWD", "RNDM"}, 0));
+    add(std::make_unique<Choice>(ParameterID{arpOctSeq, 1}, "Arp Oct / Seq", StringArray{"1", "2", "3"}, 0));
+    add(std::make_unique<Bool>(ParameterID{arpPlay, 1}, "Arp Play", false));
+    add(std::make_unique<Bool>(ParameterID{arpHold, 1}, "Arp Hold", false));
+    // Boutons (chaque passage à « on » compte comme un appui).
+    add(std::make_unique<Bool>(ParameterID{arpTap, 1}, "Arp Tap", false));
+    add(std::make_unique<Bool>(ParameterID{arpTie, 1}, "Seq Tie", false));
+    add(std::make_unique<Bool>(ParameterID{arpRest, 1}, "Seq Rest", false));
+    add(std::make_unique<Bool>(ParameterID{arpAccent, 1}, "Seq Accent", false));
     return layout;
 }
 } // namespace gmz::params

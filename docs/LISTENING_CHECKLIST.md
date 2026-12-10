@@ -98,3 +98,34 @@ Questions :
 8. **MIX à fond** (16) : sans le son direct, la mélodie reste-t-elle lisible ? Le niveau du mouillé (même RMS que le
    sec) te va-t-il ?
 9. **Général** : quelque chose sonne-t-il « reverb numérique » plutôt que « ressort » ? Où (fichier et seconde) ?
+
+## Phase 6 — ARP / SEQ (10/12/2026) : validée
+
+**Réponse de Gaby (10/12/2026)** : « ça a l'air good ». Les questions sont considérées comme « ok » : H20, H21,
+swing, transposition immédiate et horloge interne à 1 pas par battement restent tels quels.
+
+Fichiers dans `renders/phase6/` (`build/debug/GmzRender --wav renders/phase6 6`) :
+
+| Fichier | Ce qu'on entend |
+|---|---|
+| `17_arp_up_3oct_sync.wav` | ARP en ordre de jeu sur 3 octaves, synchro sur le transport à 120 BPM en doubles croches, accord de do mineur 7 tenu |
+| `18_arp_random_hold.wav` | ARP aléatoire, HOLD, 2 octaves : accord joué puis lâché (le motif continue), nouvel accord à 4 s |
+| `19_acid_seq.wav` | Séquence de 16 pas à 128 BPM : legato + glide, ties, silences, accents (câble KB VEL OUT → CUTOFF IN simulé) |
+| `20_seq_transposed.wav` | Séquence de 8 pas en croches, transposée par la note jouée : do, puis fa (4 s), puis sol (6 s) |
+| `21_swing.wav` | ARP à l'horloge interne, 150 pas/min, swing 62 % |
+
+Questions :
+
+1. **Calage** (17) : les notes tombent-elles pile sur la grille à 120 BPM ? La montée sur 3 octaves repart-elle bien
+   en bas sans accroc ?
+2. **Longueur des notes** (17, 18) : le gate fait 50 % du pas (H20). Trop staccato, trop lié ?
+3. **HOLD** (18) : le motif continue-t-il naturellement après le lâcher, et le nouvel accord le remplace-t-il comme
+   tu l'attends ?
+4. **Acid** (19) : le glide entre les notes liées, les ties et les accents sonnent-ils « 303 / Grandmother » ? Les
+   accents (enveloppe 1 ms / 60 ms, H21, envoyée sur la coupure) sont-ils assez marqués, trop ?
+5. **Transposition** (20) : la séquence suit-elle bien la note jouée (référence = première note de la séquence) ?
+   Préfères-tu que la transposition attende la fin de la séquence plutôt que de changer tout de suite ?
+6. **Swing** (21) : 62 % groove-t-il, ou les pas impairs traînent-ils trop / pas assez ?
+7. **Horloge interne** : 1 pas par temps de RATE (150 = 150 pas par minute, H20). Ça te paraît logique, ou tu
+   préfères que RATE soit un tempo en noires avec des doubles croches ?
+8. **Général** : un clic, une note collée ou un décalage ? Où (fichier et seconde) ?

@@ -37,6 +37,26 @@ struct Scenario
     std::function<void(double, std::map<std::string, float>&)>
         automation; // valeurs qui bougent dans le temps
     gmz::Cables cables{};
+    double hostBpm = 0.0; // > 0 : transport de l'hôte en lecture à ce tempo (synchro de l'ARP / SEQ)
+    gmz::ArpSeqSettings arpSettings{};
+    int sequenceSlot = 0;
+    std::string sequence{}; // séquence enregistrée au clavier avant le rendu (voir recordSequence)
+};
+
+// Transport simulé de l'hôte.
+class RenderPlayHead final : public juce::AudioPlayHead
+{
+public:
+    double bpm = 120.0, ppq = 0.0;
+    bool playing = false;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setIsPlaying(playing);
+        info.setBpm(bpm);
+        info.setPpqPosition(ppq);
+        return info;
+    }
 };
 
 void setParam(GrandmotherzProcessor& p, const std::string& id, float value)
@@ -439,6 +459,121 @@ std::vector<Scenario> scenarios()
                   {"reverb_mix", 1.0f}},
                  melody,
                  nullptr});
+
+    // --- Phase 6 : ARP / SEQ ------------------------------------------------------------------------
+    // Position du knob RATE qui donne une division (en noires) quand l'horloge est externe.
+    const auto rateFor = [](double quarters, bool triplet)
+    {
+        for (int i = 0; i <= 1000; ++i)
+        {
+            const float k = static_cast<float>(i) / 1000.0f;
+            if (std::abs(gmz::ArpSeq::divisionForKnob(k, triplet) - quarters) < 1.0e-9)
+                return k;
+        }
+        return 0.5f;
+    };
+    const std::map<std::string, float> pluck = {
+        {"osc1_octave", 2},   {"osc1_wave", 1},   {"osc2_octave", 1},   {"osc2_wave", 2},
+        {"osc2_freq", 0.01f}, {"cutoff", 900.0f}, {"resonance", 0.45f}, {"env_amt", 0.45f},
+        {"attack", 0.002f},   {"decay", 0.18f},   {"sustain", 0.2f},    {"release", 0.12f},
+        {"reverb_mix", 0.2f}};
+
+    Scenario up{
+        6,
+        "17_arp_up_3oct_sync",
+        "ARP montant sur 3 octaves, synchro sur le transport à 120 BPM en doubles croches : accord de do "
+        "mineur 7 tenu.",
+        8.5,
+        pluck,
+        {{0.0, 8.0, 48}, {0.0, 8.0, 51}, {0.0, 8.0, 55}, {0.0, 8.0, 58}},
+        nullptr};
+    up.hostBpm = 120.0;
+    up.params["arp_play"] = 1;
+    up.params["arp_oct_seq"] = 2;
+    up.params["arp_rate"] = rateFor(0.25, false);
+    s.push_back(up);
+
+    Scenario random{
+        6,
+        "18_arp_random_hold",
+        "ARP aléatoire avec HOLD, 2 octaves, doubles croches à 120 BPM : un accord joué puis lâché "
+        "(le motif continue), nouvel accord à 4 s.",
+        8.5,
+        pluck,
+        {{0.0, 0.3, 50},
+         {0.05, 0.3, 57},
+         {0.1, 0.3, 62},
+         {4.0, 4.3, 53},
+         {4.05, 4.3, 60},
+         {4.1, 4.3, 65},
+         {4.15, 4.3, 69}},
+        nullptr};
+    random.hostBpm = 120.0;
+    random.params["arp_play"] = 1;
+    random.params["arp_hold"] = 1;
+    random.params["arp_direction"] = 2;
+    random.params["arp_oct_seq"] = 1;
+    random.params["arp_rate"] = rateFor(0.25, false);
+    s.push_back(random);
+
+    // Acid : 16 pas, ties, accents (câble KB VEL OUT → CUTOFF IN simulé) et legato glide.
+    Scenario acid{
+        6,
+        "19_acid_seq",
+        "Séquence acid de 16 pas à 128 BPM (doubles croches) : notes liées en legato avec glide, ties, "
+        "silences et accents. Câble KB VEL OUT → CUTOFF IN simulé pour entendre les accents.",
+        8.0,
+        {{"osc1_octave", 1},
+         {"osc1_wave", 1},
+         {"mix_osc2", 0.0f},
+         {"cutoff", 350.0f},
+         {"resonance", 0.78f},
+         {"env_amt", 0.35f},
+         {"attack", 0.002f},
+         {"decay", 0.2f},
+         {"sustain", 0.0f},
+         {"release", 0.05f},
+         {"glide", 0.35f},
+         {"legato_glide", 1},
+         {"reverb_mix", 0.12f},
+         {"arp_mode", 1},
+         {"arp_play", 1}},
+        {},
+        nullptr};
+    acid.hostBpm = 128.0;
+    acid.params["arp_rate"] = rateFor(0.25, false);
+    acid.sequence = "36 a 36 48 r 36~39 t 39 43 a 36 r 34 a 36~46 48 r 36 t 36 51 a 36";
+    acid.cables.cutoffIn = gmz::CvSource::kbVelOut;
+    s.push_back(acid);
+
+    Scenario transposed{
+        6,
+        "20_seq_transposed",
+        "Séquence de 8 pas (croches à 120 BPM), transposée par la note jouée : do, puis fa à 4 s, "
+        "puis sol à 6 s (référence = première note de la séquence).",
+        8.5,
+        pluck,
+        {{4.0, 4.2, 53}, {6.0, 6.2, 55}},
+        nullptr};
+    transposed.hostBpm = 120.0;
+    transposed.params["arp_mode"] = 1;
+    transposed.params["arp_play"] = 1;
+    transposed.params["arp_rate"] = rateFor(0.5, false);
+    transposed.sequence = "48 55 58 60 r 58 55 51";
+    s.push_back(transposed);
+
+    Scenario swing{
+        6,
+        "21_swing",
+        "ARP en ordre de jeu, horloge interne à 150 pas/min, swing à 62 % : les pas impairs traînent.",
+        8.0,
+        pluck,
+        {{0.0, 7.5, 48}, {0.0, 7.5, 55}, {0.0, 7.5, 60}, {0.0, 7.5, 63}},
+        nullptr};
+    swing.params["arp_play"] = 1;
+    swing.params["arp_rate"] = (150.0f - 20.0f) / 260.0f;
+    swing.arpSettings.swing = 0.62f;
+    s.push_back(swing);
     return s;
 }
 
@@ -479,6 +614,50 @@ int bench()
     return 0;
 }
 
+// Enregistre une séquence comme au clavier, en mode REC, un geste par bloc (le son est jeté ensuite).
+// Jetons séparés par des espaces : un numéro de note MIDI, « r » (REST), « t » (TIE, avant la note qui suit),
+// « a » (ACCENT sur la note précédente), « 48~51 » (51 joué pendant que 48 est tenu : legato).
+void recordSequence(GrandmotherzProcessor& p, int slot, const std::string& text)
+{
+    setParam(p, "arp_play", 0.0f);
+    setParam(p, "arp_mode", 2.0f);
+    setParam(p, "arp_oct_seq", static_cast<float>(slot));
+    juce::AudioBuffer<float> buf(2, block);
+    const auto run = [&](juce::MidiBuffer& midi)
+    {
+        p.processBlock(buf, midi);
+        midi.clear();
+    };
+    juce::MidiBuffer midi;
+    run(midi);
+    for (const auto& token : juce::StringArray::fromTokens(juce::String(text), " ", ""))
+    {
+        if (token == "r" || token == "t" || token == "a")
+        {
+            const char* id = token == "r" ? "arp_rest" : (token == "t" ? "arp_tie" : "arp_accent");
+            setParam(p, id, 1.0f);
+            run(midi);
+            setParam(p, id, 0.0f);
+            run(midi);
+            continue;
+        }
+        const auto first = token.upToFirstOccurrenceOf("~", false, false).getIntValue();
+        midi.addEvent(juce::MidiMessage::noteOn(1, first, 0.8f), 0);
+        if (token.containsChar('~'))
+        {
+            const auto second = token.fromFirstOccurrenceOf("~", false, false).getIntValue();
+            midi.addEvent(juce::MidiMessage::noteOn(1, second, 0.8f), 10);
+            midi.addEvent(juce::MidiMessage::noteOff(1, first), 20);
+            midi.addEvent(juce::MidiMessage::noteOff(1, second), 30);
+        }
+        else
+        {
+            midi.addEvent(juce::MidiMessage::noteOff(1, first), 20);
+        }
+        run(midi);
+    }
+}
+
 int renderWavs(const juce::File& dir, int phase)
 {
     for (const auto& sc : scenarios())
@@ -487,11 +666,20 @@ int renderWavs(const juce::File& dir, int phase)
             continue;
         GrandmotherzProcessor p;
         p.setCables(sc.cables);
+        p.setArpSettings(sc.arpSettings);
         p.setPlayConfigDetails(0, 2, rate, block);
+        RenderPlayHead head;
+        head.bpm = sc.hostBpm > 0.0 ? sc.hostBpm : 120.0;
+        p.setPlayHead(&head);
         auto params = sc.params;
+        if (!sc.sequence.empty())
+        {
+            p.prepareToPlay(rate, block);
+            recordSequence(p, sc.sequenceSlot, sc.sequence);
+        }
         for (const auto& [id, v] : params)
             setParam(p, id, v);
-        p.prepareToPlay(rate, block);
+        p.prepareToPlay(rate, block); // repart du silence (les séquences restent)
 
         const int total = static_cast<int>(sc.seconds * rate);
         juce::AudioBuffer<float> out(2, total);
@@ -515,6 +703,8 @@ int renderWavs(const juce::File& dir, int phase)
                 if (off >= start && off < start + len)
                     midi.addEvent(juce::MidiMessage::noteOff(1, n.note), off - start);
             }
+            head.playing = sc.hostBpm > 0.0;
+            head.ppq = t * head.bpm / 60.0;
             buf.setSize(2, len, false, false, true);
             p.processBlock(buf, midi);
             for (int ch = 0; ch < 2; ++ch)

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(GRANDMOTHERZ VERSION 0.5.0 LANGUAGES C CXX)
+project(GRANDMOTHERZ VERSION 0.6.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -57,7 +57,8 @@ add_library(gmz_core STATIC
     Source/Engine/Voice.cpp
     Source/Engine/Engine.cpp
     Source/Engine/OutputStage.cpp
-    Source/DSP/SpringReverb.cpp)
+    Source/DSP/SpringReverb.cpp
+    Source/Sequencer/ArpSeq.cpp)
 target_include_directories(gmz_core PUBLIC Source)
 target_link_libraries(gmz_core PRIVATE gmz_warnings)
 
@@ -123,7 +124,8 @@ if(GMZ_BUILD_TESTS)
         Tests/DspTests.cpp
         Tests/EngineTests.cpp
         Tests/ModulationTests.cpp
-        Tests/ReverbTests.cpp)
+        Tests/ReverbTests.cpp
+        Tests/ArpSeqTests.cpp)
     target_link_libraries(GmzTests PRIVATE gmz_core gmz_warnings Catch2::Catch2WithMain)
     catch_discover_tests(GmzTests)
 

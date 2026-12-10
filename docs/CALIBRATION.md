@@ -67,6 +67,13 @@ les profondeurs H15 (pitch ±2 octaves, loi quadratique), H16 (coupure ±5 octav
 | `springShockVolts` / `springShockSeconds` | 12 V / 4 ms | à l'oreille | rendu `15_tank_shock` |
 | `outputDcBlockHz` | 5 Hz | sécurité | — |
 | `outputClipKnee` | 0,85 | sécurité | ne doit jamais s'entendre en jeu normal |
+| `arpMinBpm` / `arpMaxBpm` | 20 / 280 pas/min | manuel (RATE) | — (testé) |
+| `arpGateFraction` | 50 % du pas | H20 | rendu `17_arp_up_3oct_sync` |
+| `arpAccentAttackSeconds` / `arpAccentReleaseSeconds` / `arpAccentVolts` | 1 ms / 60 ms / 5 V | H21 | rendu `19_acid_seq` |
+| `arpGateVolts` / `arpClockOutVolts` | 8 V / 5 V | manuel (sorties gate) | — |
+| `arpCvThresholdVolts` | 2,5 V | entrées logiques | — (testé) |
+| `arpTapExitSeconds` / `arpTapMaxGapSeconds` | 1 s / 3 s | manuel (TAP) | — (testé) |
+| `arpClockInTimeoutSeconds` | 2 s | sécurité (CLOCK IN débranché) | — |
 
 Valeurs vérifiées par les tests (`ctest`) : justesse 1 V/oct à ±3 cents de do1 à do7, auto-oscillation à ±10 cents
 de la coupure (110 Hz, 440 Hz, 1,76 kHz) et suivi 1:1 à ±10 cents par octave, perte de basses à 50 Hz égale à

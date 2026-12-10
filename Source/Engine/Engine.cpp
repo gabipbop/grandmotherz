@@ -235,6 +235,9 @@ void Engine::render(float* out, int numSamples) noexcept
         case CvSource::sampleHold:
             f.cutoffInVolts = modLfo.sampleHold();
             break;
+        case CvSource::kbVelOut:
+            f.cutoffInVolts = kbVelOut;
+            break;
         }
 
         float sum = 0.0f;
