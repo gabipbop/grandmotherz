@@ -1,8 +1,8 @@
-# EUROPE — Spécification pour Claude Code
+# GRANDMOTHERZ — Spécification pour Claude Code
 
-> **Rôle** : tu es un·e développeur·se DSP/JUCE senior. Tu construis **EUROPE**, instrument VST3/AU/Standalone de Raw Powa Studio, projet autonome (`~/Documents/code_project/europe`) qui émule fidèlement le *comportement* et le *son* d'un synthé semi-modulaire analogique monophonique à clavier (architecture décrite ci-dessous, inspirée du Moog Grandmother, 2018).
+> **Rôle** : tu es un·e développeur·se DSP/JUCE senior. Tu construis **GRANDMOTHERZ**, instrument VST3/AU/Standalone de Raw Powa Studio, projet autonome (`~/Documents/code_project/grandmotherz`) qui émule fidèlement le *comportement* et le *son* d'un synthé semi-modulaire analogique monophonique à clavier (architecture décrite ci-dessous, inspirée du Moog Grandmother, 2018).
 >
-> **Règle de design non négociable** : même logique de modules, mêmes réglages, mêmes points de patch, mêmes normalisations, mais une **identité visuelle originale**. Aucun logo, nom, typo, couleur de panneau, flanc en bois ni sérigraphie Moog/Grandmother, nulle part (UI, code, métadonnées, presets). Le produit s'appelle EUROPE.
+> **Règle de design non négociable** : même logique de modules, mêmes réglages, mêmes points de patch, mêmes normalisations, mais une **identité visuelle originale**. Aucun logo, typo, couleur de panneau, flanc en bois ni sérigraphie Moog, nulle part (UI, code, métadonnées, presets), et jamais le nom « Moog ». Le produit s'appelle GRANDMOTHERZ (choix de Gaby, usage perso ; nom à revoir avant toute vente car proche d'une marque déposée).
 >
 > Ce document suit le format de la spec de DÉDALE (`labrys/docs/SPEC_DEDALE.md`) et reprend son **processus de développement** (son §15 : tests d'abord, rendus WAV, golden tests, pluginval, checkpoints d'écoute), adapté dans `CLAUDE.md`. Les manuels (`docs/reference/`, gitignoré) servent à comprendre, jamais à recopier.
 
@@ -20,7 +20,7 @@ Référence : `docs/reference/Grandmother_Manual_Version_2.txt` (copié de `labr
 
 ## 1. Stack technique
 
-Comme DÉDALE : JUCE 8.0.15, CMake, C++20, VST3/AU/Standalone, macOS universal d'abord. Type **instrument**, entrée MIDI, sortie stéréo (mono dupliqué, la reverb peut être légèrement décorrélée en option), **entrée sidechain** optionnelle = INSTRUMENT IN. Logique pure dans `europe_core` sans JUCE. Code repris d'autres projets (noté dans `DECISIONS.md` avec sa source) : `PatchBay`, outils de rendu/analyse et `pluginval.sh` de DÉDALE ; `LadderFilter`, `NoteStack`, `Envelope` de TORO. Pas de dépendance entre repos : on copie et on adapte.
+Comme DÉDALE : JUCE 8.0.15, CMake, C++20, VST3/AU/Standalone, macOS universal d'abord. Type **instrument**, entrée MIDI, sortie stéréo (mono dupliqué, la reverb peut être légèrement décorrélée en option), **entrée sidechain** optionnelle = INSTRUMENT IN. Logique pure dans `grandmotherz_core` sans JUCE. Code repris d'autres projets (noté dans `DECISIONS.md` avec sa source) : `PatchBay`, outils de rendu/analyse et `pluginval.sh` de DÉDALE ; `LadderFilter`, `NoteStack`, `Envelope` de TORO. Pas de dépendance entre repos : on copie et on adapte.
 
 ---
 
@@ -231,17 +231,17 @@ Réglages globaux (state, pas automatisables) : canal MIDI, horloge MIDI in/out,
 
 ---
 
-## 15. Interface (identité EUROPE, originale)
+## 15. Interface (identité GRANDMOTHERZ, originale)
 
 Zonage de gauche à droite, comme la logique du hardware mais dessiné à neuf : **ARP/SEQ** | **MODULATION** | **OSCILLATEURS** | **MIXEUR** | **UTILITAIRES** | **FILTRE** | **ENVELOPPE** | **SORTIE**, chaque module avec ses jacks sous ses knobs (le patch se lit sur le panneau, pas dans une grille à part). En bas : pitch/mod wheels, GLIDE, PLAY/HOLD/TAP, octave, clavier 32 touches. Rangée arrière virtuelle (pliable) : CLOCK IN/OUT, ON/OFF, RESET, EURORACK OUT, REVERB OUT, FINE TUNE.
-Direction artistique : sobre et chaude, pas « gros geek ». Couleur d'accent propre à EUROPE (à choisir avec Gaby), deux thèmes (clair/sombre), câbles souples colorés, LEDs discrètes. Redimensionnable.
+Direction artistique : sobre et chaude, pas « gros geek ». Couleur d'accent propre à GRANDMOTHERZ (à choisir avec Gaby), deux thèmes (clair/sombre), câbles souples colorés, LEDs discrètes. Redimensionnable.
 
 ---
 
 ## 16. Phases et critères d'acceptation
 
 0. **Spec** (ce document) validée par Gaby.
-1. **Squelette** : repo `europe/` (git local, sans remote), CMake + presets (debug, tests, asan, release), code plugin `Eurp`, fabricant `Rwps`, copie des outils (rendu, analyse, pluginval). Critère : chargé dans Ableton, `auval -v aumu Eurp Rwps` et pluginval 5 OK.
+1. **Squelette** : repo `grandmotherz/` (git local, sans remote), CMake + presets (debug, tests, asan, release), code plugin `Gmtz`, fabricant `Rwps`, copie des outils (rendu, analyse, pluginval). Critère : chargé dans Ableton, `auval -v aumu Gmtz Rwps` et pluginval 5 OK.
 2. **Voix** : pile de notes, glide, VCO, bruit, mixeur, ladder, ADSR, VCA 3 modes, HPF et atténuateur, normalisations en dur. Critère : patch init qui sonne sans câble ; tests 1 V/oct à ±3 cents sur 6 octaves, sync, auto-oscillation accordée, perte de basses mesurée, ADSR. **Checkpoint d'écoute.**
 3. **Modulation et jeu** : LFO, S/H, MOD wheel, pitch bend, KB VEL, legato glide. **Checkpoint.**
 4. **Spring reverb**. Critère : rendus sur percussions, basses et clics comparés à des enregistrements de cuves. **Checkpoint.**
