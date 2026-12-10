@@ -50,7 +50,7 @@ Hors chemin (à patcher) : HPF, ATTENUATOR (normalisé à +8 V), MULT, S/H OUT, 
 ## 3. Clavier, notes, molettes et MIDI
 
 ### 3.1 Notes
-- **Pile de notes** mono, priorité `LAST` (défaut), `LOW`, `HIGH`. Clavier à l'écran de **32 touches (F à C)**, comme l'original, transposable de **−2 à +2 octaves** (SHIFT + ◄KB / KB►). Toute la plage MIDI est jouable depuis la DAW.
+- **Pile de notes** mono, priorité `LAST` (défaut), `LOW`, `HIGH`. Pas de clavier à l'écran ; transposition clavier de **−2 à +2 octaves** (SHIFT + ◄KB / KB►). Toute la plage MIDI est jouable depuis la DAW.
 - **Gate et triggers** : gate haut tant qu'une note est tenue. **Multi Trig** (global, défaut off, aussi CC 95) : off = l'ADSR ne redémarre pas en legato ; on = chaque nouvelle note coupe le gate pendant 4 ms (rapide, défaut) ou 20 ms (lent) puis le relance.
 - **Accord** : 1 V/oct exact, 12-TET ; **FINE TUNE** global (rear panel) qui accorde OSC 1 et OSC 2. **Pitch Variance** (global, off à ±40 cents) : légère dispersion aléatoire de la hauteur par note, comme le firmware.
 - **Transposition** du séquenceur : à la note suivante (défaut) ou immédiate ; référence « première note » (défaut) ou do central.
@@ -68,6 +68,18 @@ Hors chemin (à patcher) : HPF, ATTENUATOR (normalisé à +8 V), MULT, S/H OUT, 
 ### 3.4 Vélocité et MIDI
 - **Vélocité** : *non câblée en interne* (comme l'original), disponible sur KB VEL OUT (plage −5..+5 V par défaut, ou 0..+10 V).
 - **Réglages MIDI** (menu engrenage) : canal d'entrée, canal de sortie séparé, horloge MIDI in (suivre horloge + Start/Stop, horloge seule, ignorer) et out, Song Position Pointer, filtres MIDI OUT (knobs, molettes, touches), **LOCAL on/off**.
+
+### 3.5 Mode POLY (extension, s'écarte de l'original)
+Demandé par Gaby pour jouer des accords. **MONO reste le défaut** et doit rester bit pour bit le comportement du hardware.
+- Réglage `voice_mode` : MONO / POLY, et `poly_voices` 2..8 (défaut 6). En POLY, chaque voix possède : OSC 1, OSC 2 (sync, LIN FM, PWM), bruit, mixeur, ladder, ADSR, VCA, glide. Restent **uniques et communs** : LFO et S/H, atténuateur, HPF, mult, ARP/SEQ, reverb, volume.
+- **Allocation** : voix libre la plus ancienne, sinon vol de la voix relâchée la plus ancienne, sinon de la plus ancienne tenue ; même note rejouée = même voix. Les priorités LOW/HIGH/LAST ne servent qu'en MONO.
+- **Patch en POLY** : chaque point de patch est soit *par voix* (OSC, mixeur, filtre, enveloppe, entrées VCA, KB OUT, GATE, KB VEL), soit *global*.
+  - câble voix → voix : dupliqué dans chaque voix (FILTER OUT → LIN FM marche note par note) ;
+  - câble global → voix : la même tension pour toutes les voix (LFO → CUTOFF IN) ;
+  - câble voix → global : somme des voix pour l'audio (vers HPF, REVERB IN, MULT), dernière voix déclenchée pour une CV (+ENV → RATE IN).
+- **Drift et pitch variance** indépendants par voix (c'est ce qui rend les accords vivants). Gain de sommation 1/√N, puis la même chaîne de sortie.
+- ARP en POLY : l'arpégiateur reste monophonique (il joue une voix à la fois, en tournant sur les voix pour laisser sonner les releases). SEQ idem.
+- CPU : cible < 5 % d'un cœur M1 en MONO, < 25 % en POLY 8 voix (×4).
 
 ## 4. Oscillateurs
 
@@ -241,6 +253,8 @@ Extensions plugin (phase 9, facultatives) : 4 jacks HOST (macros automatisables)
 | arp_direction | DIRECTION | order/fwd_bwd/random | order |
 | arp_oct_seq | OCT / SEQ | 1/2/3 | 1 |
 | arp_play / arp_hold | PLAY / HOLD | off/on | off |
+| voice_mode | MODE (MONO / POLY) | mono/poly | mono |
+| poly_voices | VOIX | 2..8 | 6 |
 | oversampling | (menu) | ×2/×4/×8 | ×4 |
 
 Réglages globaux (state, pas automatisables) : **tous ceux du firmware 1.1.3** (canaux MIDI in/out, horloge MIDI in/out, SPP, filtres MIDI OUT, priorité, plage du pitch bend, mode et PPQN de CLOCK IN, PPQN et mode de CLOCK OUT, plages KB OUT et KB VEL OUT, LOCAL, type de glide, gated glide, legato glide, multi trig et sa vitesse, plage FREQUENCY d'OSC 2, pitch variance, transposition, swing, options du séquenceur), plus drift on/off et suréchantillonnage.
@@ -256,8 +270,7 @@ Référence visuelle : photos de l'édition noire (photo fournie par Gaby, copi�
 - **Jacks au-dessus des knobs**, à la même place que sur le hardware, libellés en petites capitales, **sorties dans un cartouche inversé** (fond clair, texte noir) comme sur l'original.
 - **Bandeau du nom** sous les modules : « GRANDMOTHERZ » avec le même traitement que l'original (première moitié pleine, seconde en clair), suivi de « SEMI-MODULAR ANALOG SYNTHESIZER » ; à droite, pas de logo.
 - **Main gauche** : knob GLIDE, trois **boutons carrés rouges** PLAY / HOLD / TAP (libellés TIE / REST / ACCENT et SHIFT au-dessus), et les **deux molettes blanches** PITCH et MOD, verticales, à crans visibles. PITCH revient au centre quand on la lâche.
-- **Clavier 32 touches** noir et blanc à droite, sur toute la largeur restante.
-- **Panneau arrière** virtuel (onglet ou bascule) : FINE TUNE, CLOCK IN/OUT, ON/OFF IN, RESET IN, EURORACK OUT, REVERB OUT, INSTRUMENT IN.
+- **Pas de clavier** dans le plugin (décision de Gaby, 10/12/2026) : on joue depuis la DAW ou un clavier MIDI. À la place du clavier, à droite de la main gauche : la **rangée arrière** (FINE TUNE, CLOCK IN, ON/OFF IN, RESET IN, CLOCK OUT, EURORACK OUT, REVERB OUT, INSTRUMENT IN), dans le même style que le panneau.
 
 ### 15.2 Style
 - Panneau **noir mat** légèrement texturé, flancs noirs (pas de bois). Sérigraphie **gris clair**, graduations autour des knobs (ticks, « 20Hz / 200Hz / 2kHz / 20kHz » autour du CUTOFF, symboles de formes d'onde autour des sélecteurs), comme l'original.
@@ -271,12 +284,12 @@ Référence visuelle : photos de l'édition noire (photo fournie par Gaby, copi�
 
 0. **Spec** (ce document) validée par Gaby.
 1. **Squelette** : repo `grandmotherz/` (git local, sans remote), CMake + presets (debug, tests, asan, release), code plugin `Gmtz`, fabricant `Rwps`, copie des outils (rendu, analyse, pluginval). Critère : chargé dans Ableton, `auval -v aumu Gmtz Rwps` et pluginval 5 OK.
-2. **Voix** : pile de notes, glide, VCO, bruit, mixeur, ladder, ADSR, VCA 3 modes, HPF et atténuateur, normalisations en dur. Critère : patch init qui sonne sans câble ; tests 1 V/oct à ±3 cents sur 6 octaves, sync, auto-oscillation accordée, perte de basses mesurée, ADSR. **Checkpoint d'écoute.**
+2. **Voix** : pile de notes, allocateur de voix MONO/POLY (une voix par note, testé dès le squelette), glide, VCO, bruit, mixeur, ladder, ADSR, VCA 3 modes, HPF et atténuateur, normalisations en dur. Critère : patch init qui sonne sans câble ; tests 1 V/oct à ±3 cents sur 6 octaves, sync, auto-oscillation accordée, perte de basses mesurée, ADSR. **Checkpoint d'écoute.**
 3. **Modulation et jeu** : LFO, S/H, MOD wheel, pitch bend, KB VEL, legato glide. **Checkpoint.**
 4. **Spring reverb**. Critère : rendus sur percussions, basses et clics comparés à des enregistrements de cuves. **Checkpoint.**
 5. **ARP / SEQ** (tests d'abord). **Checkpoint.**
 6. **Patch bay** complète (41 points). Tests : feedback FILTER OUT → LIN FM, S/H → CUTOFF IN, ATT sans câble = +8 V réglable, mult qui somme.
-7. **UI** : réplique du panneau noir (§15), capture PNG comparée à la photo de référence, câbles, LEDs, molettes et clavier jouables, redimensionnement.
+7. **UI** : réplique du panneau noir (§15), capture PNG comparée à la photo de référence, câbles, LEDs, molettes jouables, redimensionnement.
 8. **Finitions** : state complet, presets d'usine (~30 : basses, leads, drones dub techno et indus, patchs câblés), menu des réglages globaux, MIDI out et horloge, CPU < 5 % d'un cœur M1 à 48 kHz en ×4, pluginval 10.
 9. **Calibration** à l'oreille contre des enregistrements du hardware. **Checkpoint final**, puis release v1.0.
 

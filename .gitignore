@@ -2,3 +2,4 @@ build/
 docs/reference/
 .DS_Store
 tools/.venv/
+tools/pluginval.app/

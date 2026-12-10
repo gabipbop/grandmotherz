@@ -1,0 +1,58 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "FETCHCONTENT_BASE_DIR": "${sourceDir}/build/_deps",
+        "GMZ_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug (plugins copiés dans ~/Library/Audio/Plug-Ins pour la DAW et auval)",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GMZ_COPY_PLUGINS": "ON" }
+    },
+    {
+      "name": "release",
+      "displayName": "Release universal (arm64 + x86_64), warnings = erreurs",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "arm64;x86_64",
+        "GMZ_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "tests",
+      "displayName": "Debug strict (warnings = erreurs), avant chaque commit",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GMZ_WARNINGS_AS_ERRORS": "ON" }
+    },
+    {
+      "name": "asan",
+      "displayName": "Debug + AddressSanitizer + UBSan",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "GMZ_SANITIZE": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "tests", "configurePreset": "tests" },
+    { "name": "asan", "configurePreset": "asan" }
+  ],
+  "testPresets": [
+    { "name": "base", "hidden": true, "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    { "name": "debug", "inherits": "base", "configurePreset": "debug" },
+    { "name": "release", "inherits": "base", "configurePreset": "release" },
+    { "name": "tests", "inherits": "base", "configurePreset": "tests" },
+    { "name": "asan", "inherits": "base", "configurePreset": "asan",
+      "environment": { "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1" } }
+  ]
+}
