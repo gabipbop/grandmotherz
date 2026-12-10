@@ -2,7 +2,7 @@
 
 > **Rôle** : tu es un·e développeur·se DSP/JUCE senior. Tu construis **GRANDMOTHERZ**, instrument VST3/AU/Standalone de Raw Powa Studio, projet autonome (`~/Documents/code_project/grandmotherz`) qui émule fidèlement le *comportement* et le *son* d'un synthé semi-modulaire analogique monophonique à clavier (architecture décrite ci-dessous, inspirée du Moog Grandmother, 2018).
 >
-> **Règle de design non négociable** : même logique de modules, mêmes réglages, mêmes points de patch, mêmes normalisations, mais une **identité visuelle originale**. Aucun logo, typo, couleur de panneau, flanc en bois ni sérigraphie Moog, nulle part (UI, code, métadonnées, presets), et jamais le nom « Moog ». Le produit s'appelle GRANDMOTHERZ (choix de Gaby, usage perso ; nom à revoir avant toute vente car proche d'une marque déposée).
+> **Règle de design (choix de Gaby, 10/12/2026, usage strictement perso)** : l'interface reproduit **le panneau de l'édition noire** du hardware : même disposition des modules, mêmes libellés, même noir mat, mêmes accents rouges, typo la plus proche possible. Deux seules différences : le nom affiché est **GRANDMOTHERZ** et il n'y a **aucun logo ni nom Moog** (l'emplacement du logo reste vide). Cette ressemblance interdit toute diffusion : avant de vendre ou partager le plugin, il faudra une UI et un nom originaux.
 >
 > Ce document suit le format de la spec de DÉDALE (`labrys/docs/SPEC_DEDALE.md`) et reprend son **processus de développement** (son §15 : tests d'abord, rendus WAV, golden tests, pluginval, checkpoints d'écoute), adapté dans `CLAUDE.md`. Les manuels (`docs/reference/`, gitignoré) servent à comprendre, jamais à recopier.
 
@@ -13,6 +13,12 @@
 Synthé **monophonique** joué au clavier (MIDI) : **2 VCO** (4 formes chacun, sync dur, FM linéaire, PWM) + **bruit blanc** → **mixeur saturant couplé DC** → **filtre ladder passe-bas 24 dB/oct auto-oscillant** → **VCA** (3 modes) → **reverb à ressort** → volume. Une **ADSR**, un **LFO** audio-rate avec sample & hold, des **utilitaires** non câblés (HPF statique 6 dB, atténuateur bipolaire, mult 4 points), un **arpégiateur / séquenceur** (3 séquences de 256 pas) et une **patch bay de 41 points** (21 entrées, 16 sorties, 4 mults).
 
 Caractère à viser : Moog classique, gros et chaud. Basses rondes qui s'amincissent quand la résonance monte, mixeur qui grogne dès 13 h, filtre qui chante en auto-oscillation, reverb à ressort franche et métallique (« boing » sur les transitoires). Le patch par défaut doit sonner **sans aucun câble**.
+
+**Objectif n° 1 : la réplique la plus proche possible** (demande de Gaby, 10/12/2026). Concrètement :
+- Chaque réglage, chaque position de sélecteur, chaque point de patch (les 41 + les 4 mults) et chaque réglage global du firmware 1.1.3 existe, avec la même plage et le même comportement.
+- Les deux **molettes** (PITCH à retour au centre, MOD qui reste en place) sont dans l'UI et répondent au MIDI.
+- Le son est validé par **mesures** (justesse, spectres des formes d'onde, réponse du filtre, temps d'enveloppe) puis **à l'oreille** contre des enregistrements du hardware, pas seulement « à l'inspiration ».
+- Quand le manuel ne dit rien, on prend la mesure publiée la plus fiable et on la note dans `DECISIONS.md` avec sa source.
 
 Référence : `docs/reference/Grandmother_Manual_Version_2.txt` (copié de `labrys/docs/reference/`) et le PDF des réglages globaux sur le site du fabricant.
 
@@ -41,20 +47,27 @@ Hors chemin (à patcher) : HPF, ATTENUATOR (normalisé à +8 V), MULT, S/H OUT, 
 
 ---
 
-## 3. Clavier, MIDI et main gauche
+## 3. Clavier, notes, molettes et MIDI
 
-- **Pile de notes** mono, priorité `LAST` (défaut), `LOW`, `HIGH` (réglage global). Retrigger de l'ADSR à chaque nouvelle note ; en legato, comportement selon §3.1.
-- **GLIDE** : 0 → ~5 s (hypothèse H1), portamento à **temps constant** façon analogique (one-pole sur la CV en volts). **Legato glide** (réglage, défaut off) : le glide n'agit qu'entre notes liées.
-- **Pitch bend** : 1 à 12 demi-tons (défaut 2). **MOD wheel** = CC1 (14 bits si CC33 présent), échelle 0..1 des trois profondeurs du LFO.
-- **Vélocité** : *non câblée en interne* (comme l'original), disponible sur KB VEL OUT (0 → +5 V).
-- **OCTAVE ±** (transposition clavier, ±2 octaves), **FINE TUNE** global (±1 demi-ton, hypothèse) qui accorde OSC 1 et OSC 2.
-- **Canal MIDI**, réception/émission d'horloge MIDI et de Start/Stop, **LOCAL on/off** : réglages globaux (menu engrenage).
-- Plugin : clavier à l'écran (32 touches, F à C) pour le Standalone et le jeu à la souris.
+### 3.1 Notes
+- **Pile de notes** mono, priorité `LAST` (défaut), `LOW`, `HIGH`. Clavier à l'écran de **32 touches (F à C)**, comme l'original, transposable de **−2 à +2 octaves** (SHIFT + ◄KB / KB►). Toute la plage MIDI est jouable depuis la DAW.
+- **Gate et triggers** : gate haut tant qu'une note est tenue. **Multi Trig** (global, défaut off, aussi CC 95) : off = l'ADSR ne redémarre pas en legato ; on = chaque nouvelle note coupe le gate pendant 4 ms (rapide, défaut) ou 20 ms (lent) puis le relance.
+- **Accord** : 1 V/oct exact, 12-TET ; **FINE TUNE** global (rear panel) qui accorde OSC 1 et OSC 2. **Pitch Variance** (global, off à ±40 cents) : légère dispersion aléatoire de la hauteur par note, comme le firmware.
+- **Transposition** du séquenceur : à la note suivante (défaut) ou immédiate ; référence « première note » (défaut) ou do central.
 
-### 3.1 Gate et legato
-Gate haut tant qu'au moins une note est tenue. Nouvelle note en legato : la CV change sans re-gate (ADSR continue). Hypothèse H2 : sans legato glide, le glide agit sur toutes les transitions.
+### 3.2 Glide
+- **GLIDE** : 0 = pas de glide, temps max mesuré à l'écoute (hypothèse H1 : ~5 s).
+- **Type** (global) : `LCR` linéaire à vitesse constante (défaut : le temps dépend de l'intervalle), `LCT` linéaire à temps constant, `EXP` exponentiel (le portamento « analogique » classique).
+- **Gated Glide** (défaut on) : le glide n'avance que tant que la touche est tenue. **Legato Glide** (défaut off, HOLD + GLIDE) : glide seulement entre notes liées.
 
----
+### 3.3 Les deux molettes
+- **PITCH** : molette à **retour au centre** (ressort animé dans l'UI), plage **0 à 12 demi-tons** (défaut 2), suit le pitch bend MIDI. Agit sur OSC 1 et OSC 2 (et donc sur KB OUT, comme le clavier).
+- **MOD** : molette qui **reste où on la laisse**, 0..1, suit **CC1** (14 bits avec CC33). Elle multiplie les trois profondeurs du LFO (PITCH AMT, CUTOFF AMT, PULSE WIDTH AMT) : à 0, aucune modulation du LFO n'est entendue.
+- Les deux molettes sont automatisables et envoient leur valeur en MIDI OUT si activé.
+
+### 3.4 Vélocité et MIDI
+- **Vélocité** : *non câblée en interne* (comme l'original), disponible sur KB VEL OUT (plage −5..+5 V par défaut, ou 0..+10 V).
+- **Réglages MIDI** (menu engrenage) : canal d'entrée, canal de sortie séparé, horloge MIDI in (suivre horloge + Start/Stop, horloge seule, ignorer) et out, Song Position Pointer, filtres MIDI OUT (knobs, molettes, touches), **LOCAL on/off**.
 
 ## 4. Oscillateurs
 
@@ -68,10 +81,11 @@ Gate haut tant qu'au moins une note est tenue. Nouvelle note en legato : la CV c
 | Sortie | WAVE OUT (10 V crête à crête, couplé AC) | WAVE OUT |
 
 - Anti-aliasing : PolyBLEP/PolyBLAMP (inspiré de `Oscillator.h` de TORO et `Vco` de DÉDALE), sync dur avec correction BLEP au reset. Suréchantillonnage ×4 commun avec mixeur et filtre.
-- **Impulsion étroite** : rapport cyclique ~10 % (hypothèse H3). La **PWM** (PWM IN, PW AMT du LFO) n'agit que sur carré et impulsion ; rapport borné à 5–95 %.
-- **SYNC actif** : la plage de FREQUENCY s'élargit (hypothèse H4 : 0 → +2 octaves au-dessus d'OSC 1). Plage normale ±7 demi-tons, réglage global « plage FREQUENCY ».
+- **Formes d'onde** : on vise la forme *mesurée* du hardware, pas la forme idéale. Rampe de la dent de scie et coins du carré légèrement arrondis (bande passante finie), triangle un peu bombé, petit couplage AC sur les WAVE OUT (léger « tilt » du carré dans les graves). Comparaison spectrale (harmoniques 1 à 20) à des single-cycles enregistrés sur le hardware à la phase 10.
+- **Impulsion étroite** : rapport cyclique ~10 % (hypothèse H3, à mesurer). La **PWM** (PWM IN, PW AMT du LFO) n'agit que sur carré et impulsion ; rapport borné à 5–95 %.
+- **Plage de FREQUENCY** (global) : 0 à 18 demi-tons de part et d'autre, défaut ±7. **SYNC actif** : la plage s'élargit (hypothèse H4 : 0 → +24 demi-tons au-dessus d'OSC 1).
 - **LIN FM** : FM linéaire (pas through-zero, hypothèse H5) proportionnelle à la tension.
-- **Drift** analogique léger (quelques cents, lent, indépendant par VCO), désactivable dans le menu.
+- **Drift** analogique léger (quelques cents, lent, indépendant par VCO), en plus de la Pitch Variance du firmware ; désactivable dans le menu.
 
 ---
 
@@ -84,7 +98,7 @@ Saturation : linéaire jusqu'à ~13 h (≈ 0,6 de la course), **saturation douce
 
 ## 6. Filtre passe-bas ladder
 
-- 4 pôles, −24 dB/oct, ZDF/TPT avec tanh par étage : **porter `toro/src/dsp/LadderFilter.h`** dans `Source/DSP/Ladder.h`, en l'adaptant : coupure 10 Hz → 20 kHz, CV en volts (1 V/oct).
+- 4 pôles, −24 dB/oct, ZDF/TPT avec tanh par étage, **saturation de la paire d'entrée** (le ladder grogne quand le mixeur le pousse) et légère asymétrie : **porter `toro/src/dsp/LadderFilter.h`** dans `Source/DSP/Ladder.h`, en l'adaptant : coupure 10 Hz → 20 kHz, CV en volts (1 V/oct).
 - **RESONANCE** : auto-oscillation au-delà de ~85–90 % de la course, sinus juste (joue en 1:1), **perte de basses** quand la résonance monte (pas de compensation, comme TORO).
 - **KBD TRACK** : OFF / 1:2 / 1:1 (1:1 = 1 V/oct exact).
 - **ENV AMT** bipolaire (centre = 0), plus **ENV AMT IN** (−8..+8 V, sommé au knob).
@@ -95,7 +109,7 @@ Saturation : linéaire jusqu'à ~13 h (≈ 0,6 de la course), **saturation douce
 
 ## 7. Enveloppe ADSR
 
-ATTACK, DECAY, RELEASE : ~1 ms → ~10 s, courbe exponentielle (hypothèse H6) ; SUSTAIN 0..100 %. Attaque « RC » vers une cible au-dessus du maximum (courbe analogique). TRIGGER IN : gate au-dessus de +1,2 V (hystérésis), normalisé sur le GATE du clavier/arp/seq. Sorties **+ENV** (0 → +8 V, hypothèse H7) et **−ENV** (inversée).
+ATTACK, DECAY, RELEASE : **~2 ms → ~13 s**. Courbe du knob calée sur des mesures publiées (enveloppe de la même famille : 9 h ≈ 0,7 s, 12 h ≈ 2,2 s, 17 h ≈ 13,3 s, presque rien d'utile entre 2 et 30 ms en bas de course) ; on applique la même loi à DECAY et RELEASE (hypothèse H6) ; SUSTAIN 0..100 %. Attaque « RC » vers une cible au-dessus du maximum (courbe analogique). TRIGGER IN : gate au-dessus de +1,2 V (hystérésis), normalisé sur le GATE du clavier/arp/seq. Sorties **+ENV** (0 → +8 V, hypothèse H7) et **−ENV** (inversée).
 
 ---
 
@@ -142,13 +156,14 @@ Temps de décroissance fixe ~2–3 s (hypothèse H8). Pas de réglage autre que 
 
 ## 12. Arpégiateur / séquenceur
 
-- **RATE** : 20 → 280 BPM en interne ; synchronisé (DAW, horloge MIDI, TAP ou CLOCK IN), RATE choisit une **division** (noires, croches… pointées ; SHIFT = triolets). Transport arrêté : horloge interne.
+- **RATE** : 20 → 280 BPM en interne ; **swing** (défaut 50 %) ; synchronisé (DAW, horloge MIDI, TAP ou CLOCK IN), RATE choisit une **division** (noires, croches… pointées ; SHIFT = triolets). Transport arrêté : horloge interne.
 - **MODE** : ARP / SEQ / REC. **DIRECTION** : ORDRE (ordre de jeu / début→fin), AVANT-ARRIÈRE, ALÉATOIRE. **OCT / SEQ** : en ARP, 1 à 3 octaves ; en SEQ/REC, choix de la séquence 1, 2 ou 3.
 - **PLAY / HOLD / TAP**, qui deviennent **TIE / REST / ACCENT** en REC.
 - **ARP** : notes tenues, dans l'ordre de jeu ; HOLD garde le motif, une note jouée pendant qu'une autre est tenue s'ajoute, une note après relâchement complet démarre un nouveau motif.
 - **SEQ** : 3 séquences de **256 pas** max (note, rest, tie, accent) ; **transposition** par la note jouée ; legato (notes chevauchées) et ties respectés ; **REC à l'arrêt** = efface et réenregistre, **REC en lecture** = remplace pas à pas en direct.
 - **Accent** : enveloppe rapide (attaque et release courts) sur **KB VEL OUT** pendant la lecture du séquenceur.
-- Sorties GATE OUT (+8 V), KB OUT (1 V/oct, −5..+5 V ou 0..+10 V selon réglage), KB VEL OUT (0..+5 V). Entrées **CLOCK IN** (mode horloge avec PPQN 1..48, ou avance pas à pas), **ON/OFF IN** (> 2,5 V = joue), **RESET IN** (> 2,5 V = retour au début). Sortie **CLOCK OUT** (PPQN réglable).
+- Sorties GATE OUT (+8 V), KB OUT (1 V/oct, −5..+5 V ou 0..+10 V selon réglage), KB VEL OUT (0..+5 V). Entrées **CLOCK IN** (mode horloge avec PPQN 1..12, 24 ou 48, défaut 4, ou avance pas à pas), **ON/OFF IN** (> 2,5 V = joue), **RESET IN** (> 2,5 V = retour au début). Sortie **CLOCK OUT** (PPQN réglable, défaut 4 ; seulement pendant la lecture, ou toujours).
+- Options du firmware reprises : répétition des extrémités en aller-retour, changement de séquence différé, remise à zéro du temps sur nouvelle touche.
 - Les 3 séquences sont stockées dans le state du plugin et dans les presets. Tests d'abord (directions, ties, accent, REC en direct, transposition, reset) comme pour le séquenceur de DÉDALE.
 
 ---
@@ -217,6 +232,7 @@ Extensions plugin (phase 9, facultatives) : 4 jacks HOST (macros automatisables)
 | lfo_rate | RATE | 0,07 Hz–1,3 kHz | ~4 Hz |
 | lfo_wave | WAVEFORM | sine/saw/ramp/square | sine |
 | lfo_pitch_amt / lfo_cutoff_amt / lfo_pw_amt | PITCH / CUTOFF / PULSE WIDTH AMT | 0..1 | 0 / 0,3 / 0 |
+| pitch_wheel | PITCH (miroir pitch bend) | −1..+1 | 0 |
 | mod_wheel | MOD (miroir CC1) | 0..1 | 0 |
 | hpf_cutoff | HIGH PASS | ~20 Hz–5 kHz | ~100 Hz |
 | attenuator | ATTENUATOR | −1..+1 | 0 |
@@ -227,16 +243,29 @@ Extensions plugin (phase 9, facultatives) : 4 jacks HOST (macros automatisables)
 | arp_play / arp_hold | PLAY / HOLD | off/on | off |
 | oversampling | (menu) | ×2/×4/×8 | ×4 |
 
-Réglages globaux (state, pas automatisables) : canal MIDI, horloge MIDI in/out, priorité, plage du pitch bend, mode et PPQN de CLOCK IN, PPQN de CLOCK OUT, plage KB OUT, LOCAL, plage FREQUENCY d'OSC 2, drift on/off, thème.
+Réglages globaux (state, pas automatisables) : **tous ceux du firmware 1.1.3** (canaux MIDI in/out, horloge MIDI in/out, SPP, filtres MIDI OUT, priorité, plage du pitch bend, mode et PPQN de CLOCK IN, PPQN et mode de CLOCK OUT, plages KB OUT et KB VEL OUT, LOCAL, type de glide, gated glide, legato glide, multi trig et sa vitesse, plage FREQUENCY d'OSC 2, pitch variance, transposition, swing, options du séquenceur), plus drift on/off et suréchantillonnage.
 
 ---
 
-## 15. Interface (identité GRANDMOTHERZ, originale)
+## 15. Interface (réplique du panneau, édition noire)
 
-Zonage de gauche à droite, comme la logique du hardware mais dessiné à neuf : **ARP/SEQ** | **MODULATION** | **OSCILLATEURS** | **MIXEUR** | **UTILITAIRES** | **FILTRE** | **ENVELOPPE** | **SORTIE**, chaque module avec ses jacks sous ses knobs (le patch se lit sur le panneau, pas dans une grille à part). En bas : pitch/mod wheels, GLIDE, PLAY/HOLD/TAP, octave, clavier 32 touches. Rangée arrière virtuelle (pliable) : CLOCK IN/OUT, ON/OFF, RESET, EURORACK OUT, REVERB OUT, FINE TUNE.
-Direction artistique : sobre et chaude, pas « gros geek ». Couleur d'accent propre à GRANDMOTHERZ (à choisir avec Gaby), deux thèmes (clair/sombre), câbles souples colorés, LEDs discrètes. Redimensionnable.
+Référence visuelle : photos de l'édition noire (photo fournie par Gaby, copiée dans `docs/reference/panel_black.png`, gitignoré). Le rendu doit se confondre avec le hardware vu de face, à l'exception du nom et du logo.
 
----
+### 15.1 Disposition (identique au hardware)
+- **Rangée de modules**, de gauche à droite et dans les mêmes proportions : ARP/SEQ | MODULATION | OSCILLATORS (1 et 2) | MIXER | UTILITIES | FILTER | ENVELOPE (avec le fader vertical SUSTAIN) | OUTPUT, avec SPRING REVERB sous OUTPUT. Chaque module dans son cadre à liseré gris clair et coins arrondis, titre centré en haut.
+- **Jacks au-dessus des knobs**, à la même place que sur le hardware, libellés en petites capitales, **sorties dans un cartouche inversé** (fond clair, texte noir) comme sur l'original.
+- **Bandeau du nom** sous les modules : « GRANDMOTHERZ » avec le même traitement que l'original (première moitié pleine, seconde en clair), suivi de « SEMI-MODULAR ANALOG SYNTHESIZER » ; à droite, pas de logo.
+- **Main gauche** : knob GLIDE, trois **boutons carrés rouges** PLAY / HOLD / TAP (libellés TIE / REST / ACCENT et SHIFT au-dessus), et les **deux molettes blanches** PITCH et MOD, verticales, à crans visibles. PITCH revient au centre quand on la lâche.
+- **Clavier 32 touches** noir et blanc à droite, sur toute la largeur restante.
+- **Panneau arrière** virtuel (onglet ou bascule) : FINE TUNE, CLOCK IN/OUT, ON/OFF IN, RESET IN, EURORACK OUT, REVERB OUT, INSTRUMENT IN.
+
+### 15.2 Style
+- Panneau **noir mat** légèrement texturé, flancs noirs (pas de bois). Sérigraphie **gris clair**, graduations autour des knobs (ticks, « 20Hz / 200Hz / 2kHz / 20kHz » autour du CUTOFF, symboles de formes d'onde autour des sélecteurs), comme l'original.
+- **Knobs** noirs à jupe striée et index blanc, deux tailles (gros CUTOFF). Sélecteurs à levier (MODE, DIRECTION, OCT/SEQ, KBD TRACK, VCA MODE) dessinés comme des inverseurs métalliques. Fader SUSTAIN à graduations.
+- **Rouge** pour les boutons PLAY/HOLD/TAP et SYNC (allumé = rouge vif, éteint = rouge sombre) et pour les LEDs de RATE.
+- **Câbles** de patch blancs et souples avec fiches 3,5 mm, comme sur la photo ; autres couleurs en option dans le menu.
+- **Typo** : sans-serif géométrique pour le nom et les libellés, au plus proche de la sérigraphie d'origine. Pas de police propriétaire embarquée : on compare 3 polices libres (OFL) côte à côte avec la photo, et Gaby choisit.
+- Rendu vectoriel (aucune photo du hardware dans le plugin), redimensionnable, net en Retina. Un seul thème : le noir.
 
 ## 16. Phases et critères d'acceptation
 
@@ -247,7 +276,7 @@ Direction artistique : sobre et chaude, pas « gros geek ». Couleur d'accent pr
 4. **Spring reverb**. Critère : rendus sur percussions, basses et clics comparés à des enregistrements de cuves. **Checkpoint.**
 5. **ARP / SEQ** (tests d'abord). **Checkpoint.**
 6. **Patch bay** complète (41 points). Tests : feedback FILTER OUT → LIN FM, S/H → CUTOFF IN, ATT sans câble = +8 V réglable, mult qui somme.
-7. **UI** complète.
+7. **UI** : réplique du panneau noir (§15), capture PNG comparée à la photo de référence, câbles, LEDs, molettes et clavier jouables, redimensionnement.
 8. **Finitions** : state complet, presets d'usine (~30 : basses, leads, drones dub techno et indus, patchs câblés), menu des réglages globaux, MIDI out et horloge, CPU < 5 % d'un cœur M1 à 48 kHz en ×4, pluginval 10.
 9. **Calibration** à l'oreille contre des enregistrements du hardware. **Checkpoint final**, puis release v1.0.
 
@@ -257,15 +286,18 @@ Direction artistique : sobre et chaude, pas « gros geek ». Couleur d'accent pr
 
 | # | Point | Valeur de départ |
 |---|---|---|
-| H1 | Glide max | ~5 s |
-| H2 | Glide sans legato | sur toutes les transitions |
+| H1 | Glide max (EXP) | ~5 s |
+| H2 | Gated glide quand la touche est lâchée | le glide s'arrête net sur la note en cours |
 | H3 | Rapport cyclique de l'impulsion étroite | ~10 % |
 | H4 | Plage de FREQUENCY en SYNC | 0 → +24 demi-tons |
 | H5 | LIN FM | linéaire, pas through-zero |
-| H6 | Temps de l'ADSR | 1 ms → 10 s, exponentiel |
+| H6 | DECAY et RELEASE | même loi que l'ATTACK mesurée (2 ms → 13 s) |
 | H7 | Niveau de ±ENV OUT | 0 → ±8 V |
 | H8 | Décroissance de la reverb | ~2,5 s |
 | H9 | Sens dent de scie / rampe du LFO | scie = descendante, rampe = montante |
 | H10 | Plage du HPF | 20 Hz → 5 kHz |
 | H11 | Seuil de saturation du mixeur | 0,6 de la course (13 h) |
 | H12 | Résonance d'auto-oscillation | 88 % de la course |
+
+
+Sources des valeurs ajoutées : réglages globaux v1.1.3 (https://back.moogmusic.com/sites/default/files/2021-06/Grandmother_Global_Settings.pdf), mesures d'attaque sur le forum du fabricant (https://forum.moogmusic.com/viewtopic.php?p=186603).
