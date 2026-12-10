@@ -311,6 +311,8 @@ Référence visuelle : photos de l'édition noire (photo fournie par Gaby, copi�
 | H10 | Plage du HPF | 20 Hz → 5 kHz |
 | H11 | Seuil de saturation du mixeur | 0,6 de la course (13 h) |
 | H12 | Résonance d'auto-oscillation | 88 % de la course |
+| H13 | Course de FINE TUNE | ±1 demi-ton |
+| H14 | ENV AMT à fond | +8 octaves (+ENV 8 V en 1 V/oct) |
 
 
 Sources des valeurs ajoutées : réglages globaux v1.1.3 (https://back.moogmusic.com/sites/default/files/2021-06/Grandmother_Global_Settings.pdf), mesures d'attaque sur le forum du fabricant (https://forum.moogmusic.com/viewtopic.php?p=186603).
