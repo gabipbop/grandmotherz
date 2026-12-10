@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0] — 10/12/2026
+### Phase 9 — Finitions du moteur (hors UI)
+- Réglages globaux du firmware 1.1.3 sauvés dans le state (30 réglages), suréchantillonnage ×2 / ×4 / ×8 à chaud.
+- MIDI : canal d'entrée, horloge MIDI reçue (Start / Continue / Stop, SPP), MIDI OUT (notes, molettes, horloge,
+  Start / Stop), LOCAL OFF.
+- Presets : gestionnaire (usine + utilisateur, câbles et séquences inclus), 32 presets d'usine, programmes de
+  l'hôte. `GmzRender --presets <dossier>` : mesure de chaque preset et démo des 8 meilleurs.
+- 14 presets « Patch Sheets » d'après les feuilles de patch du manuel, saisis en positions de knob ; démo de 6.
+
 ## [0.7.0] — 10/12/2026
 ### Phase 7 — Patch bay (validée à l'écoute par Gaby)
 - Patch bay complète : 21 entrées, 16 sorties, 4 mults (sorties sommées), normalisations cassées par les câbles,

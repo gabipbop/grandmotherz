@@ -68,6 +68,14 @@ struct ArpSeqParams
     bool hold = false;
 };
 
+// MIDI CLOCK INPUT du firmware : suivre l'horloge et Start / Stop, l'horloge seule, ou rien.
+enum class MidiClockIn
+{
+    clockAndStartStop,
+    clockOnly,
+    ignore
+};
+
 // Réglages globaux du firmware 1.1.3 (state, menu en phase 8).
 struct ArpSeqSettings
 {
@@ -81,6 +89,8 @@ struct ArpSeqSettings
     ClockInMode clockInMode = ClockInMode::clock;
     int clockOutPpqn = 4;
     bool clockOutAlways = false; // CLOCK OUT même à l'arrêt
+    MidiClockIn midiClockIn = MidiClockIn::clockAndStartStop;
+    bool midiSongPosition = true; // Song Position Pointer reçu : la lecture repart de cette position
 };
 
 // Transport de l'hôte, lu au début de chaque bloc.
@@ -143,6 +153,14 @@ public:
     void rest() noexcept;
     void accent() noexcept;
 
+    // Horloge MIDI reçue (24 impulsions par noire), Start / Continue / Stop, Song Position Pointer (en
+    // doubles croches). À appeler à la position du message, entre deux advance().
+    void midiClockTick() noexcept;
+    void midiStart() noexcept;
+    void midiContinue() noexcept;
+    void midiStop() noexcept;
+    void midiSongPosition(int sixteenths) noexcept;
+
     // Avance de n échantillons, en émettant les notes à leur position.
     void advance(int numSamples, ArpSink& out) noexcept;
 
@@ -154,6 +172,7 @@ public:
     float clockOutVolts() const noexcept { return clockOut; }
     float accentLevel() const noexcept { return accentEnv; } // 0..1, KB VEL OUT en lecture du séquenceur
     double tempoBpm() const noexcept { return tempo; }
+    double positionQuarters() const noexcept { return pos; } // horloge de l'ARP / SEQ, en noires
     bool tapTempoActive() const noexcept { return tapActive; }
     int currentStep() const noexcept { return lastFired; }
     int soundingNote() const noexcept { return sounding; }
@@ -178,6 +197,8 @@ private:
     static int clampSeq(int i) noexcept { return i < 0 ? 0 : (i > 2 ? 2 : i); }
     bool wantsToRun() const noexcept;
     bool clockInActive() const noexcept;
+    bool midiClockActive() const noexcept;
+    bool externalClock() const noexcept { return hostSynced || clockInActive() || midiClockActive(); }
     bool stepAdvanceMode() const noexcept;
     void updateRunning(ArpSink& out, int offset) noexcept;
     void start() noexcept;
@@ -232,6 +253,10 @@ private:
     bool clockInHigh = false;
     long long lastClockEdge = -1, clockPeriod = 0;
     bool resetHigh = false;
+    // Horloge MIDI.
+    long long lastMidiTick = -1, midiTickPeriod = 0;
+    bool midiPlay = false;     // Start / Continue reçu (Stop l'efface)
+    bool keepPosition = false; // Continue ou SPP : la lecture ne repart pas de zéro
     // TAP tempo.
     std::array<long long, 3> taps{};
     int tapCount = 0;

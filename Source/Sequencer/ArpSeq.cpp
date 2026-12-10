@@ -232,8 +232,7 @@ void ArpSeq::releasePassthrough(ArpSink& out) noexcept
 void ArpSeq::tapPress() noexcept
 {
     tapDownAt = sampleClock;
-    const bool external = hostSynced || clockInActive();
-    if (external) // une horloge externe est là : le tap tempo n'a pas d'effet (manuel)
+    if (externalClock()) // une horloge externe est là : le tap tempo n'a pas d'effet (manuel)
         return;
     if (tapCount > 0 && sampleClock - taps[static_cast<std::size_t>(std::min(tapCount, 3) - 1)] >
                             static_cast<long long>(cal::arpTapMaxGapSeconds * sr))
@@ -325,6 +324,57 @@ bool ArpSeq::clockInActive() const noexcept
            sampleClock - lastClockEdge < static_cast<long long>(cal::arpClockInTimeoutSeconds * sr);
 }
 
+bool ArpSeq::midiClockActive() const noexcept
+{
+    return settings.midiClockIn != MidiClockIn::ignore && midiTickPeriod > 0 && lastMidiTick >= 0 &&
+           sampleClock - lastMidiTick < static_cast<long long>(cal::arpClockInTimeoutSeconds * sr);
+}
+
+void ArpSeq::midiClockTick() noexcept
+{
+    if (settings.midiClockIn == MidiClockIn::ignore)
+        return;
+    if (lastMidiTick >= 0)
+        midiTickPeriod = sampleClock - lastMidiTick;
+    lastMidiTick = sampleClock;
+}
+
+void ArpSeq::midiStart() noexcept
+{
+    if (settings.midiClockIn != MidiClockIn::clockAndStartStop)
+        return;
+    midiPlay = true;
+    keepPosition = false;
+    if (running) // déjà en lecture : retour au début
+    {
+        start();
+        lastIndex = -1;
+    }
+}
+
+void ArpSeq::midiContinue() noexcept
+{
+    if (settings.midiClockIn != MidiClockIn::clockAndStartStop)
+        return;
+    midiPlay = true;
+    keepPosition = true;
+}
+
+void ArpSeq::midiStop() noexcept
+{
+    if (settings.midiClockIn == MidiClockIn::clockAndStartStop)
+        midiPlay = false;
+}
+
+void ArpSeq::midiSongPosition(int sixteenths) noexcept
+{
+    if (settings.midiClockIn == MidiClockIn::ignore || !settings.midiSongPosition || hostSynced)
+        return;
+    pos = std::max(0, sixteenths) / 4.0;
+    lastIndex = -1;
+    keepPosition = true;
+}
+
 bool ArpSeq::stepAdvanceMode() const noexcept
 {
     return cvIn.clockInPatched && settings.clockInMode == ClockInMode::stepAdvance;
@@ -332,7 +382,7 @@ bool ArpSeq::stepAdvanceMode() const noexcept
 
 bool ArpSeq::wantsToRun() const noexcept
 {
-    const bool on = cvIn.onOffPatched ? cvIn.onOff > cal::arpCvThresholdVolts : params.play;
+    const bool on = cvIn.onOffPatched ? cvIn.onOff > cal::arpCvThresholdVolts : (params.play || midiPlay);
     if (!on)
         return false;
     if (params.mode == ArpMode::arp)
@@ -363,11 +413,12 @@ void ArpSeq::start() noexcept
     cursor = lastFired = -1;
     goingUp = true;
     transposeKey = -1;
-    if (!hostSynced)
+    if (!hostSynced && !keepPosition)
     {
         pos = 0.0; // le premier pas joue tout de suite
         lastIndex = -1;
     }
+    keepPosition = false;
 }
 
 void ArpSeq::stopSounding(ArpSink& out, int offset) noexcept
@@ -604,6 +655,8 @@ void ArpSeq::advance(int numSamples, ArpSink& out) noexcept
             tempo = host.bpm;
         else if (clockInActive())
             tempo = 60.0 * sr / (static_cast<double>(clockPeriod) * std::max(1, settings.clockInPpqn));
+        else if (midiClockActive())
+            tempo = 60.0 * sr / (static_cast<double>(midiTickPeriod) * 24.0);
         else if (tapActive)
             tempo = tapBpm;
         else

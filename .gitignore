@@ -3,3 +3,8 @@ docs/reference/
 .DS_Store
 tools/.venv/
 tools/pluginval.app/
+
+# Rendus individuels des presets (regénérés par GmzRender --presets) : seules les démos sont versionnées.
+renders/presets/tous/
+renders/presets/patchsheets/*.wav
+!renders/presets/patchsheets/demo_6_patch_sheets.wav

@@ -518,3 +518,64 @@ TEST_CASE("ARP/SEQ : CLOCK OUT bat en lecture, GATE OUT et KB OUT suivent la not
     }
     REQUIRE(edges == 8);
 }
+
+TEST_CASE("ARP/SEQ : horloge MIDI (24 PPQN), Start / Stop, Song Position Pointer", "[arpseq][midiclock]")
+{
+    // 24 impulsions par noire à 90 BPM, envoyées pendant `seconds`.
+    const auto clock = [](Rig& r, double seconds)
+    {
+        const double period = 60.0 / 90.0 / 24.0;
+        for (double t = 0.0; t < seconds; t += period)
+        {
+            r.arp.midiClockTick();
+            r.run(period, 64);
+        }
+    };
+
+    Rig r;
+    r.apply(); // PLAY éteint
+    r.key(60);
+    r.key(64);
+    r.rec.events.clear();
+    clock(r, 0.5);
+    REQUIRE_FALSE(r.arp.isRunning());
+    r.arp.midiStart(); // Start : la lecture démarre
+    clock(r, 2.0);
+    REQUIRE(r.arp.isRunning());
+    REQUIRE(r.arp.tempoBpm() == Approx(90.0).epsilon(0.01));
+    r.arp.midiStop();
+    clock(r, 0.2);
+    REQUIRE_FALSE(r.arp.isRunning());
+
+    // SPP à la mesure 2 (16 doubles croches), puis Continue : la lecture reprend à la noire 4.
+    r.arp.midiSongPosition(16);
+    r.arp.midiContinue();
+    r.run(1.0 / sr, 1);
+    REQUIRE(r.arp.isRunning());
+    REQUIRE(r.arp.positionQuarters() == Approx(4.0).margin(0.01));
+
+    // Horloge seule : Start / Stop ignorés, mais le tempo suit.
+    Rig only;
+    ArpSeqSettings s;
+    s.midiClockIn = MidiClockIn::clockOnly;
+    only.arp.setSettings(s);
+    only.apply();
+    only.key(60);
+    only.arp.midiStart();
+    clock(only, 1.0);
+    REQUIRE_FALSE(only.arp.isRunning());
+    only.params.play = true;
+    only.apply();
+    clock(only, 1.0);
+    REQUIRE(only.arp.tempoBpm() == Approx(90.0).epsilon(0.01));
+
+    // Tout ignorer : l'horloge interne reste maîtresse.
+    Rig deaf;
+    s.midiClockIn = MidiClockIn::ignore;
+    deaf.arp.setSettings(s);
+    deaf.params.play = true;
+    deaf.apply();
+    deaf.key(60);
+    clock(deaf, 1.0);
+    REQUIRE(deaf.arp.tempoBpm() == Approx(120.0).epsilon(0.01));
+}

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(GRANDMOTHERZ VERSION 0.7.0 LANGUAGES C CXX)
+project(GRANDMOTHERZ VERSION 0.9.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -84,6 +84,9 @@ juce_add_plugin(Grandmotherz
 set(GMZ_PLUGIN_SOURCES
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/State.cpp
+    Source/Presets/PresetManager.cpp
+    Source/Presets/FactoryPresets.cpp
     Source/UI/Panel.cpp)
 target_sources(Grandmotherz PRIVATE ${GMZ_PLUGIN_SOURCES})
 
@@ -126,12 +129,13 @@ if(GMZ_BUILD_TESTS)
         Tests/ModulationTests.cpp
         Tests/ReverbTests.cpp
         Tests/ArpSeqTests.cpp
-    Tests/PatchBayTests.cpp)
+        Tests/PatchBayTests.cpp)
     target_link_libraries(GmzTests PRIVATE gmz_core gmz_warnings Catch2::Catch2WithMain)
     catch_discover_tests(GmzTests)
 
-    add_executable(GmzProcessorTests Tests/ProcessorTests.cpp)
+    add_executable(GmzProcessorTests Tests/ProcessorTests.cpp Tests/PresetTests.cpp)
     gmz_link_processor(GmzProcessorTests)
     target_link_libraries(GmzProcessorTests PRIVATE Catch2::Catch2)
-    add_test(NAME "Processor : chargement et silence" COMMAND GmzProcessorTests)
+    add_test(NAME "Processor : chargement et silence" COMMAND GmzProcessorTests "[processor]")
+    add_test(NAME "Processor : réglages, MIDI et presets" COMMAND GmzProcessorTests "~[processor]")
 endif()

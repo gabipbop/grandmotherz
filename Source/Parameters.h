@@ -58,6 +58,12 @@ inline constexpr const char* arpTie = "arp_tie";
 inline constexpr const char* arpRest = "arp_rest";
 inline constexpr const char* arpAccent = "arp_accent";
 
+// Boutons à appui (un passage à « on » = un appui) : jamais sauvés dans un preset.
+inline bool isMomentary(const juce::String& id)
+{
+    return id == arpTap || id == arpTie || id == arpRest || id == arpAccent || id == reverbShock;
+}
+
 // Plage exponentielle (knob ↔ Hz) : la course de l'automation suit celle du knob du panneau.
 inline juce::NormalisableRange<float> expRange(float lo, float hi)
 {

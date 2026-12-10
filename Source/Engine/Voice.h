@@ -54,6 +54,7 @@ struct VoiceFrame
     float lfoPulseWidth = 0.0f;    // écart de rapport cyclique (carré et impulsion)
     float bendOctaves = 0.0f;      // OSC 1 et OSC 2 (et KB OUT, comme le clavier)
     float kbOutOffsetVolts = 0.0f; // KB OUT : 0 (−5..+5 V) ou +5 V (0..+10 V)
+    bool local = true;             // LOCAL OFF : le clavier ne joue plus les VCO ni le KBD TRACK (§14)
 };
 
 class Voice

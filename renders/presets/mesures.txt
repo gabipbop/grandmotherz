@@ -1,0 +1,46 @@
+Init               Init         crête   -9.2 dBFS  RMS  -17.2 dBFS  ok
+Dub Sub            Bass         crête   -8.7 dBFS  RMS  -13.5 dBFS  ok
+Deep Pluck         Bass         crête  -10.4 dBFS  RMS  -28.5 dBFS  ok
+Rubber Glide       Bass         crête  -11.5 dBFS  RMS  -22.1 dBFS  ok
+Funk Pulse         Bass         crête  -11.4 dBFS  RMS  -26.6 dBFS  ok
+Reese Drift        Bass         crête   -8.6 dBFS  RMS  -16.7 dBFS  ok
+Growl FM           Bass         crête   -9.9 dBFS  RMS  -20.2 dBFS  ok
+Sync Sweep Bass    Bass         crête  -11.3 dBFS  RMS  -22.8 dBFS  ok
+Acid Line          Sequence     crête   -9.1 dBFS  RMS  -32.6 dBFS  ok
+Warehouse Seq      Sequence     crête  -12.5 dBFS  RMS  -29.9 dBFS  ok
+Classic Lead       Lead         crête  -10.7 dBFS  RMS  -21.0 dBFS  ok
+Sync Lead          Lead         crête  -10.7 dBFS  RMS  -19.1 dBFS  ok
+PWM Lead           Lead         crête   -7.9 dBFS  RMS  -16.7 dBFS  ok
+Screamer           Lead         crête  -11.1 dBFS  RMS  -22.1 dBFS  ok
+Glide Solo         Lead         crête   -7.6 dBFS  RMS  -19.7 dBFS  ok
+Filter Whistle     Lead         crête  -12.6 dBFS  RMS  -23.4 dBFS  ok
+Rust Drone         Drone        crête   -9.7 dBFS  RMS  -18.8 dBFS  ok
+Iron Lung          Drone        crête   -9.7 dBFS  RMS  -21.6 dBFS  ok
+Factory Floor      Drone        crête  -14.8 dBFS  RMS  -28.5 dBFS  ok
+Turbine            Drone        crête  -11.0 dBFS  RMS  -21.7 dBFS  ok
+Spring Hell        Drone        crête  -15.1 dBFS  RMS  -23.5 dBFS  ok
+Robot Blips        Drone        crête  -10.9 dBFS  RMS  -26.8 dBFS  ok
+Dub Chord Stab     Poly         crête   -9.2 dBFS  RMS  -30.6 dBFS  ok
+Warm Pad           Poly         crête   -8.0 dBFS  RMS  -22.1 dBFS  ok
+Glass Keys         Poly         crête   -8.9 dBFS  RMS  -26.8 dBFS  ok
+Poly Brass         Poly         crête   -7.2 dBFS  RMS  -21.0 dBFS  ok
+Poly Pluck         Poly         crête   -9.5 dBFS  RMS  -34.4 dBFS  ok
+Bandpass Voice     Patch        crête   -8.8 dBFS  RMS  -26.9 dBFS  ok
+Velocity Filter    Patch        crête  -10.0 dBFS  RMS  -20.9 dBFS  ok
+Envelope Wobble    Patch        crête   -9.1 dBFS  RMS  -17.1 dBFS  ok
+Ring Tremolo       Patch        crête  -10.9 dBFS  RMS  -24.0 dBFS  ok
+Mult Bridge        Patch        crête   -6.6 dBFS  RMS  -27.0 dBFS  ok
+Disco Tom          Patch Sheets crête  -16.1 dBFS  RMS  -35.8 dBFS  ok
+Drone Tides        Patch Sheets crête  -16.3 dBFS  RMS  -27.1 dBFS  ok
+Evolution Arp      Patch Sheets crête   -9.5 dBFS  RMS  -34.2 dBFS  ok
+Fat Pluck Bass     Patch Sheets crête   -8.4 dBFS  RMS  -21.7 dBFS  ok
+Soft Sizzle Lead   Patch Sheets crête   -7.0 dBFS  RMS  -20.7 dBFS  ok
+Silky Lead         Patch Sheets crête   -7.7 dBFS  RMS  -14.1 dBFS  ok
+Syncy Slink Lead   Patch Sheets crête   -9.4 dBFS  RMS  -20.3 dBFS  ok
+Wrecked Bass       Patch Sheets crête   -7.2 dBFS  RMS  -16.7 dBFS  ok
+Slowfire           Patch Sheets crête   -3.5 dBFS  RMS  -16.8 dBFS  ok
+Star-Weaver        Patch Sheets crête   -7.8 dBFS  RMS  -22.5 dBFS  ok
+Phases             Patch Sheets crête   -4.9 dBFS  RMS  -18.5 dBFS  ok
+The Dream          Patch Sheets crête   -4.6 dBFS  RMS  -21.8 dBFS  ok
+Cosmochordal       Patch Sheets crête  -10.9 dBFS  RMS  -21.4 dBFS  ok
+Disco-Drone        Patch Sheets crête   -9.2 dBFS  RMS  -25.9 dBFS  ok
