@@ -196,3 +196,35 @@ L'interface 3D (phase 8) est menée à part avec Gaby ; cette branche ne touche 
 - Écoute de la démo des presets par Gaby.
 - Menu des réglages globaux dans l'UI (phase 8) : l'API `getGlobalSettings` / `setGlobalSettings` est prête.
 - Calibration contre le hardware (phase 10).
+
+## Phase 8 — Interface (branche `phase-8-interface`, 10/12/2026)
+### Plan
+- Visuels rendus dans Blender (`design/3d-test/README.md`) compilés en BinaryData : fond, filmstrips, layout.json.
+- Commandes à filmstrip reliées aux paramètres APVTS, câbles dessinés en direct, barre de presets, engrenage.
+
+### Fait
+- `Source/UI/Assets` : chargement du fond et des filmstrips (@1x, @2x dès que l'écran le demande) et de layout.json
+  (68 commandes). Sans export au moment du build, le panneau reste vectoriel.
+- `Source/UI/Controls` : potards (glisser vertical, double-clic = défaut, molette, fin avec SHIFT ou Maj),
+  sélecteurs à crans, inverseurs 3 positions (KBD TRACK remappé 1:2 / OFF / 1:1), bouton SYNC, LEDs (ARP rate et
+  LFO, lues sur le moteur), fader SUSTAIN, molettes PITCH (retour au centre) et MOD qui suivent aussi le MIDI reçu.
+- `Source/UI/Cables` : câbles qui pendent (courbe, ombre portée, reflet, fiches colorées), glisser d'un jack à
+  l'autre dans les deux sens, décrocher une entrée, lâcher dans le vide = retirer, clic droit / double-clic = retirer
+  les câbles d'un jack. Les 4 jacks du MULT = mult 1 du moteur. Les câbles d'un preset apparaissent à son chargement.
+- `Source/UI/TopBar` : presets (usine par catégorie, utilisateur), < >, SAVE, DEL (corbeille), SHIFT, POLY et
+  nombre de voix, SHOCK, SETTINGS (les 30 réglages globaux + Legato Glide et triolets).
+- Main gauche (GLIDE, PLAY / HOLD / TAP avec TIE / REST / ACCENT en REC ou avec SHIFT, molettes) et rangée arrière
+  (FINE TUNE, CLOCK IN, ON/OFF IN, RESET IN, CLOCK OUT, EURORACK OUT, REVERB OUT) : dessin vectoriel sur acier
+  repris du fond.
+- Éditeur 1200 × 610, redimensionnable de 50 à 200 % en gardant les proportions.
+- Alignement contrôlé contre `design/ui-assets/check_composite@2x.png` : écart moyen 0,5 %, les seules zones
+  différentes sont des valeurs (SUSTAIN, SYNC, OCTAVE), pas des positions.
+- Tests : 3 tests d'interface (taille, câble tiré à la souris, chaque preset affiché). 79/79 en debug, strict et
+  release. pluginval 5 VST3 et AU OK, auval OK. Captures : `renders/ui/phase8.png` (Standalone),
+  `renders/ui/patch@2x.png` (preset câblé Evolution Arp), `renders/ui/panneau@2x.png`.
+
+### Écarts avec le panneau d'origine
+- Main gauche et rangée arrière pas encore rendues dans Blender (vectoriel sur acier).
+- INSTRUMENT IN dessiné mais sans entrée dans le moteur.
+- Pas de clavier (voulu). SHIFT est une aide du plugin, pas un bouton du hardware.
+

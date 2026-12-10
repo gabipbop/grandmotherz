@@ -87,8 +87,27 @@ set(GMZ_PLUGIN_SOURCES
     Source/State.cpp
     Source/Presets/PresetManager.cpp
     Source/Presets/FactoryPresets.cpp
-    Source/UI/Panel.cpp)
+    Source/UI/Panel.cpp
+    Source/UI/Assets.cpp
+    Source/UI/Controls.cpp
+    Source/UI/Cables.cpp
+    Source/UI/TopBar.cpp)
 target_sources(Grandmotherz PRIVATE ${GMZ_PLUGIN_SOURCES})
+
+# Visuels de l'interface rendus dans Blender (design/3d-test/README.md), compilés dans le plugin. Sans export
+# (layout.json absent), le panneau reste vectoriel.
+set(GMZ_UI_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/design/ui-assets" CACHE PATH "Visuels de l'interface")
+if(EXISTS "${GMZ_UI_ASSETS_DIR}/layout.json")
+    file(GLOB GMZ_UI_IMAGES CONFIGURE_DEPENDS "${GMZ_UI_ASSETS_DIR}/*@1x.png" "${GMZ_UI_ASSETS_DIR}/*@2x.png")
+    list(FILTER GMZ_UI_IMAGES EXCLUDE REGEX "check_")
+    juce_add_binary_data(GmzUiAssets HEADER_NAME GmzUiAssets.h NAMESPACE GmzUiAssets
+        SOURCES "${GMZ_UI_ASSETS_DIR}/layout.json" ${GMZ_UI_IMAGES})
+    target_link_libraries(Grandmotherz PRIVATE GmzUiAssets)
+    target_compile_definitions(Grandmotherz PRIVATE GMZ_HAS_UI_ASSETS=1)
+else()
+    message(STATUS "GRANDMOTHERZ : pas de layout.json dans ${GMZ_UI_ASSETS_DIR}, interface vectorielle")
+    target_compile_definitions(Grandmotherz PRIVATE GMZ_HAS_UI_ASSETS=0)
+endif()
 
 target_compile_definitions(Grandmotherz PUBLIC
     JUCE_WEB_BROWSER=0
@@ -133,7 +152,7 @@ if(GMZ_BUILD_TESTS)
     target_link_libraries(GmzTests PRIVATE gmz_core gmz_warnings Catch2::Catch2WithMain)
     catch_discover_tests(GmzTests)
 
-    add_executable(GmzProcessorTests Tests/ProcessorTests.cpp Tests/PresetTests.cpp)
+    add_executable(GmzProcessorTests Tests/ProcessorTests.cpp Tests/PresetTests.cpp Tests/EditorTests.cpp)
     gmz_link_processor(GmzProcessorTests)
     target_link_libraries(GmzProcessorTests PRIVATE Catch2::Catch2)
     add_test(NAME "Processor : chargement et silence" COMMAND GmzProcessorTests "[processor]")

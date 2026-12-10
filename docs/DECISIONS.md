@@ -195,3 +195,17 @@ forum (voir les sources en fin de spec).
      `inSetState`.
   Pour corriger côté plugin, il faudrait des interrupteurs qui gardent la valeur brute au lieu de 0 / 1 : ce
   serait mentir aux hôtes, qui envoient de toute façon des valeurs à crans. Accepté, sans contournement.
+
+## ADR-011 — Phase 8 : interface à filmstrips (10/12/2026)
+- Visuels compilés dans le plugin (`juce_add_binary_data`, cible `GmzUiAssets`) depuis `design/ui-assets`. Le dossier
+  est réglable (`GMZ_UI_ASSETS_DIR`) ; sans layout.json, le panneau reste vectoriel au lieu d'échouer.
+- Le panneau garde son repère fixe 1200 × 580 ; l'éditeur ajoute la barre de 30 px et met le tout à l'échelle par
+  transformation, pour que filmstrips et câbles restent alignés à toutes les tailles.
+- État affiché venant du thread audio (molettes suivies en MIDI, LEDs) : atomiques relâchées écrits en fin de bloc,
+  lus par un timer à 30 Hz. Câbles : le calque relit `getPatch()` à 20 Hz et ne modifie la patch bay que par
+  `connect` / `disconnect` (message thread).
+- Les 4 jacks du MULT du panneau = mult 1 du moteur (comme le hardware et le preset Mult Bridge) ; les mults 2 à 4
+  du moteur ne sont pas sur le panneau.
+- SHIFT (barre du haut) : réglage fin des potards et fonctions secondaires de PLAY / HOLD / TAP. Maj tenue fait le
+  même réglage fin. En REC, PLAY / HOLD donnent TIE / REST comme sur le panneau.
+

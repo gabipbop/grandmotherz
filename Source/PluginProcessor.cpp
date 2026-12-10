@@ -74,6 +74,7 @@ void GrandmotherzProcessor::readWheels() noexcept
     if (pw != lastPitchParam)
     {
         engine.setPitchWheel(pw);
+        uiPitchWheel.store(pw, std::memory_order_relaxed);
         if (midiSettings.sendWheels)
             sendMidi(juce::MidiMessage::pitchWheel(
                          ch, juce::jlimit(0, 16383, 8192 + juce::roundToInt(pw * 8191.0f))),
@@ -82,6 +83,7 @@ void GrandmotherzProcessor::readWheels() noexcept
     if (mw != lastModParam)
     {
         engine.setModWheel(mw);
+        uiModWheel.store(mw, std::memory_order_relaxed);
         if (midiSettings.sendWheels)
             sendMidi(juce::MidiMessage::controllerEvent(ch, 1, juce::roundToInt(mw * 127.0f)), 0);
     }
@@ -461,7 +463,9 @@ void GrandmotherzProcessor::handleMidi(const juce::MidiMessage& m, int at) noexc
     {
         // 14 bits, centre 8192 : les deux butées donnent exactement ±1.
         const int v = m.getPitchWheelValue() - 8192;
-        engine.setPitchWheel(static_cast<float>(v) / (v >= 0 ? 8191.0f : 8192.0f));
+        const float bend = static_cast<float>(v) / (v >= 0 ? 8191.0f : 8192.0f);
+        engine.setPitchWheel(bend);
+        uiPitchWheel.store(bend, std::memory_order_relaxed);
         if (midiSettings.sendWheels)
             sendMidi(juce::MidiMessage::pitchWheel(midiSettings.channelOut, m.getPitchWheelValue()), at);
     }
@@ -472,10 +476,13 @@ void GrandmotherzProcessor::handleMidi(const juce::MidiMessage& m, int at) noexc
         {
             modMsb = m.getControllerValue();
             engine.setModWheel(static_cast<float>(modMsb) / 127.0f);
+            uiModWheel.store(static_cast<float>(modMsb) / 127.0f, std::memory_order_relaxed);
         }
         else
         {
             engine.setModWheel(static_cast<float>(modMsb * 128 + m.getControllerValue()) / 16383.0f);
+            uiModWheel.store(static_cast<float>(modMsb * 128 + m.getControllerValue()) / 16383.0f,
+                             std::memory_order_relaxed);
         }
         if (midiSettings.sendWheels)
             sendMidi(juce::MidiMessage::controllerEvent(midiSettings.channelOut, m.getControllerNumber(),
@@ -584,6 +591,8 @@ void GrandmotherzProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     chunkStart = std::max(0, total - 1);
     for (; it != midiIn.cend(); ++it)
         handleMidi((*it).getMessage(), chunkStart);
+    uiLfoLed.store(engine.outputVolts(gmz::Out::lfoWave) > 0.0f, std::memory_order_relaxed);
+    uiArpLed.store(engine.outputVolts(gmz::Out::clock) > 1.0f, std::memory_order_relaxed);
     midi.swapWith(midiOut);
     syncSequencesOut();
 }
