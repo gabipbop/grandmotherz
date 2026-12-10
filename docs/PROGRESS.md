@@ -62,3 +62,40 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 - ~~Checkpoint d'écoute~~ : validé tel quel (H15–H17 comprises).
 - SHIFT + RATE (réglage fin) et LED de rythme : dans l'UI (phase 7). RATE IN, SYNC IN, WAVE OUT, S/H OUT, KB VEL OUT :
   câblables avec la patch bay (phase 7). Plage du pitch bend et plage de KB VEL OUT : menu des réglages (phase 8).
+
+## Phase 5 — Spring reverb : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.5.0`
+
+### Plan
+- `gmz_core` : `DSP/SpringReverb` (cuve à 2 ressorts d'après Välimäki, Parker et Abel 2010 : pré-filtre
+  100 Hz–5 kHz, driver légèrement saturé, par ressort une boucle de chirps graves à 100 allpass étirés + une boucle
+  de chirps aigus, retards 46 et 53 ms, absorption HF dans la boucle, modulation infime ; post-filtre, choc) et
+  `Engine/OutputStage` (REVERB IN = sortie du VCA, MIX dry/wet, EURORACK OUT, VOLUME, DC-block, écrêtage doux).
+- La reverb et la chaîne de sortie tournent à la fréquence de base, après la décimation du ×4 : le moteur rend la
+  somme des voix (sortie du VCA, en volts).
+- Paramètres `reverb_mix` (défaut 0,15) et `reverb_shock` (bouton du choc).
+- Tests d'abord : stabilité 60 s de bruit, T60 2,5 s ±20 %, MIX 0 = sec exact, MIX 1 = sans sec, retard de groupe
+  dispersif, aucune allocation dans le traitement.
+- Mesure CPU (MONO et POLY 8 voix, ×4) avec `GmzRender --bench`. Rendus `renders/phase5/`.
+
+### Fait
+- Cuve à 2 ressorts (`DSP/SpringReverb`), chaîne de sortie à la fréquence de base (`Engine/OutputStage`),
+  paramètres `reverb_mix` et `reverb_shock`. Le moteur rend la sortie du VCA en volts.
+- 47 tests verts (7 nouveaux) sur debug, tests (`-Werror`), asan et release ; zéro warning dans notre code.
+  Mesuré : T60 = 2,49 s (cible 2,5 s ±20 %), stable sur 60 s de bruit à ±5 V (crête du mouillé < 20 V, silence
+  ensuite), dispersion (3 kHz arrive 12,8 ms après 400 Hz au premier passage), MIX 0 = sec exact même cuve
+  cognée, MIX 1 = aucun son direct, REVERB OUT indépendant de MIX, choc audible, aucune allocation pendant le
+  traitement.
+- **CPU** (`build/release/GmzRender --bench`, processor complet, ×4, reverb comprise, MIX 0,3, Apple M5, 48 kHz,
+  blocs de 256) : MONO 2,9 % d'un cœur, POLY 8 voix 10,4 % (cibles : < 5 % et < 25 %).
+- Rendus `renders/phase5/*.wav` (5 fichiers), questions dans `docs/LISTENING_CHECKLIST.md`.
+
+### À faire
+- ~~Checkpoint d'écoute~~ : validé tel quel (H8, H18, H19, niveau du mouillé).
+- Patch bay (phase 7) : REVERB IN, REVERB OUT, EURORACK OUT, entrée trigger du choc.
+
+## Note pour la phase 7 (UI) — souhaits de Gaby, 10/12/2026
+- Rendu **3D réaliste façon Synth Palace** : scène Blender scriptée, filmstrips de knobs, couches @1x / @2x.
+- **Grosse texture acier / métal** pour le panneau.
+- **Même disposition que les modules du vrai synthé** : chaque knob, sélecteur et jack à sa place exacte d'après
+  `docs/reference/panel_black.png`.
+- Priorité actuelle : le son d'abord ; l'UI vient en phase 7.

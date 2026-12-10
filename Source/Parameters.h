@@ -44,6 +44,8 @@ inline constexpr const char* lfoCutoffAmt = "lfo_cutoff_amt";
 inline constexpr const char* lfoPwAmt = "lfo_pw_amt";
 inline constexpr const char* pitchWheel = "pitch_wheel";
 inline constexpr const char* modWheel = "mod_wheel";
+inline constexpr const char* reverbMix = "reverb_mix";
+inline constexpr const char* reverbShock = "reverb_shock";
 
 // Plage exponentielle (knob ↔ Hz) : la course de l'automation suit celle du knob du panneau.
 inline juce::NormalisableRange<float> expRange(float lo, float hi)
@@ -129,6 +131,10 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     add(std::make_unique<Float>(ParameterID{lfoPwAmt, 1}, "Pulse Width Amt", unit, 0.0f));
     add(std::make_unique<Float>(ParameterID{pitchWheel, 1}, "Pitch Wheel", bipolar, 0.0f));
     add(std::make_unique<Float>(ParameterID{modWheel, 1}, "Mod Wheel", unit, 0.0f));
+
+    // Reverb à ressort (§8, §9) : MIX, et le choc (bouton : chaque passage à « on » fait claquer la cuve).
+    add(std::make_unique<Float>(ParameterID{reverbMix, 1}, "Reverb Mix", unit, 0.15f));
+    add(std::make_unique<Bool>(ParameterID{reverbShock, 1}, "Reverb Shock", false));
     return layout;
 }
 } // namespace gmz::params

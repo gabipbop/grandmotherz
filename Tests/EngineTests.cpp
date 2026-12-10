@@ -108,9 +108,9 @@ TEST_CASE("Moteur : le patch init sonne sans câble et se tait au relâché", "[
     e.noteOn(48, 0.8f);
     const auto held = render(e, 0.5);
     const double level = test::rms(held, held.size() / 2);
-    INFO("RMS note tenue " << level);
-    REQUIRE(level > 0.05);
-    REQUIRE(level < 0.7);
+    INFO("RMS note tenue " << level << " V");
+    REQUIRE(level > 0.25); // en volts, sortie du VCA (±5 V = pleine échelle)
+    REQUIRE(level < 3.5);
 
     e.noteOff(48);
     render(e, 2.0);
@@ -161,8 +161,8 @@ TEST_CASE("Moteur : POLY fait sonner un accord, une voix par note", "[engine][po
     double peak = 0.0;
     for (float s : chord)
         peak = std::max(peak, static_cast<double>(std::abs(s)));
-    INFO("crête de l'accord " << peak);
-    REQUIRE(peak < 1.0);
+    INFO("crête de l'accord " << peak << " V");
+    REQUIRE(peak * 0.7 / 5.0 < 1.0); // VOLUME par défaut, ±5 V → ±1 : sous 0 dBFS
     REQUIRE(test::rms(chord, chord.size() / 2) > 0.05);
 
     for (int n : {48, 55, 60, 63})

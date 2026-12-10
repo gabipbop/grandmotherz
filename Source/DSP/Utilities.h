@@ -90,6 +90,46 @@ private:
     float s = 0.0f;
 };
 
+// Filtre d'état variable TPT (Zavalishin), 2 pôles : passe-bas, passe-bande et passe-haut simultanés.
+class Svf
+{
+public:
+    struct Out
+    {
+        float lp, bp, hp;
+    };
+
+    void prepare(double sampleRate) noexcept
+    {
+        sr = sampleRate;
+        reset();
+    }
+    void reset() noexcept { ic1 = ic2 = 0.0f; }
+    void setParams(float hz, float q) noexcept
+    {
+        const double f = std::clamp(static_cast<double>(hz), 1.0, 0.45 * sr);
+        const double g = std::tan(std::numbers::pi * f / sr);
+        k = 1.0f / std::max(q, 0.05f);
+        a1 = static_cast<float>(1.0 / (1.0 + g * (g + static_cast<double>(k))));
+        a2 = static_cast<float>(g) * a1;
+        a3 = static_cast<float>(g) * a2;
+    }
+    Out process(float x) noexcept
+    {
+        const float v3 = x - ic2;
+        const float v1 = a1 * ic1 + a2 * v3;
+        const float v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.0f * v1 - ic1;
+        ic2 = 2.0f * v2 - ic2;
+        return {v2, v1, x - k * v1 - v2};
+    }
+
+private:
+    double sr = 48000.0;
+    float k = 1.414f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+    float ic1 = 0.0f, ic2 = 0.0f;
+};
+
 // Écrêtage doux : linéaire jusqu'au coude, puis tend vers 1 sans jamais le dépasser.
 inline float softClip(float x, float knee) noexcept
 {

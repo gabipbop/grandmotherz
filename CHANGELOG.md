@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0] — 10/12/2026
+### Phase 5 — Reverb à ressort (validée à l'écoute par Gaby)
+- Cuve à 2 ressorts (modèle paramétrique de Välimäki, Parker et Abel) : transducteur 100 Hz–5 kHz, driver saturé,
+  chirps graves (100 allpass étirés) et aigus, échos à 46 et 53 ms, absorption, modulation infime, T60 2,5 s.
+- Chaîne de sortie à la fréquence de base : REVERB IN (sortie du VCA) → reverb → MIX → EURORACK OUT → VOLUME.
+- Paramètres `reverb_mix` (0,15) et `reverb_shock` (choc de la cuve).
+- `GmzRender --wav <dossier> 5` (5 rendus) et `GmzRender --bench` (charge CPU).
+
 ## [0.4.0] — 10/12/2026
 ### Phase 4 — Modulation (validée à l'écoute par Gaby)
 - LFO 0,07 Hz–1,3 kHz (sinus, scie descendante, rampe montante, carré), anti-repliement PolyBLEP, reset par SYNC IN,

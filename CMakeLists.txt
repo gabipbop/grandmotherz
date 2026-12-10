@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(GRANDMOTHERZ VERSION 0.4.0 LANGUAGES C CXX)
+project(GRANDMOTHERZ VERSION 0.5.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,7 +55,9 @@ add_library(gmz_core STATIC
     Source/Core.cpp
     Source/Voices/VoiceAllocator.cpp
     Source/Engine/Voice.cpp
-    Source/Engine/Engine.cpp)
+    Source/Engine/Engine.cpp
+    Source/Engine/OutputStage.cpp
+    Source/DSP/SpringReverb.cpp)
 target_include_directories(gmz_core PUBLIC Source)
 target_link_libraries(gmz_core PRIVATE gmz_warnings)
 
@@ -120,7 +122,8 @@ if(GMZ_BUILD_TESTS)
         Tests/VoiceAllocatorTests.cpp
         Tests/DspTests.cpp
         Tests/EngineTests.cpp
-        Tests/ModulationTests.cpp)
+        Tests/ModulationTests.cpp
+        Tests/ReverbTests.cpp)
     target_link_libraries(GmzTests PRIVATE gmz_core gmz_warnings Catch2::Catch2WithMain)
     catch_discover_tests(GmzTests)
 

@@ -2,6 +2,7 @@
 //   GmzRender --ui <dossier>             capture PNG du panneau (taille de base et ×2)
 //   GmzRender --wav <dossier> [phase]    rendus WAV 48 kHz / 24 bits des scénarios d'écoute d'une phase
 //                                        (toutes si absente ; docs/LISTENING_CHECKLIST.md)
+//   GmzRender --bench                    charge CPU du processor complet (MONO et POLY 8 voix, ×4)
 // Les rendus passent par le processor complet (paramètres APVTS, MIDI à l'échantillon, suréchantillonnage
 // ×4).
 #include "Parameters.h"
@@ -335,7 +336,147 @@ std::vector<Scenario> scenarios()
                  p["lfo_pitch_amt"] = lerp(t, 6.5, 10.0, 0.15f, 0.6f);
              }
          }});
+
+    // --- Phase 5 : reverb à ressort -------------------------------------------------------------------
+    std::vector<Note> hits;
+    for (int i = 0; i < 4; ++i)
+        hits.push_back({0.25 + i * 1.0, 0.3 + i * 1.0, 60});
+    for (int i = 0; i < 4; ++i)
+        hits.push_back({4.25 + i * 1.0, 4.27 + i * 1.0, 72});
+    s.push_back({5,
+                 "12_spring_hits",
+                 "Coups secs dans la cuve, MIX 0,4, VOLUME à fond : quatre « snares » de bruit (decay 120 "
+                 "ms) puis quatre clics "
+                 "très courts (impulsion, decay 5 ms) pour entendre le « boing » et les chirps.",
+                 9.5,
+                 {{"mix_osc1", 0.0f},
+                  {"mix_osc2", 0.0f},
+                  {"mix_noise", 1.0f},
+                  {"cutoff", 12000.0f},
+                  {"resonance", 0.1f},
+                  {"env_amt", 0.0f},
+                  {"attack", 0.002f},
+                  {"decay", 0.12f},
+                  {"sustain", 0.0f},
+                  {"release", 0.08f},
+                  {"volume", 1.0f},
+                  {"reverb_mix", 0.4f}},
+                 hits,
+                 [](double t, auto& p)
+                 {
+                     const bool clicks = t >= 4.0;
+                     p["mix_noise"] = clicks ? 0.0f : 1.0f;
+                     p["mix_osc1"] = clicks ? 0.8f : 0.0f;
+                     p["osc1_wave"] = 3;
+                     p["cutoff"] = clicks ? 20000.0f : 12000.0f;
+                     p["decay"] = clicks ? 0.005f : 0.12f;
+                     p["release"] = clicks ? 0.005f : 0.08f;
+                 }});
+
+    auto dubReverb = s[4]; // 05_dub_bass, avec la cuve
+    dubReverb.phase = 5;
+    dubReverb.name = "13_dub_bass_reverb";
+    dubReverb.description =
+        "La basse dub de 05, MIX à 0,3 : la cuve épaissit et fait « boing » sur les attaques.";
+    dubReverb.params["reverb_mix"] = 0.3f;
+    s.push_back(dubReverb);
+
+    auto chordReverb = s[5]; // 06_poly_chord, avec la cuve
+    chordReverb.phase = 5;
+    chordReverb.name = "14_poly_chord_reverb";
+    chordReverb.description = "L'accord POLY de 06, MIX à 0,35.";
+    chordReverb.params["reverb_mix"] = 0.35f;
+    s.push_back(chordReverb);
+
+    s.push_back(
+        {5,
+         "15_tank_shock",
+         "Choc de la cuve (bouton) : deux chocs à vide (0,5 s et 3 s), puis un choc pendant une note grave "
+         "tenue (6 s). MIX 0,5.",
+         10.0,
+         {{"osc1_wave", 1},
+          {"osc2_wave", 2},
+          {"osc2_octave", 0},
+          {"cutoff", 400.0f},
+          {"resonance", 0.3f},
+          {"env_amt", 0.1f},
+          {"sustain", 0.8f},
+          {"release", 0.6f},
+          {"reverb_mix", 0.5f}},
+         {{5.0, 8.5, 31}},
+         [](double t, auto& p)
+         {
+             const auto pulse = [t](double at) { return t >= at && t < at + 0.05; };
+             p["reverb_shock"] = pulse(0.5) || pulse(3.0) || pulse(6.0) ? 1.0f : 0.0f;
+         }});
+
+    std::vector<Note> melody;
+    const std::vector<std::pair<int, double>> line = {{67, 0.5}, {70, 0.5}, {72, 1.0}, {75, 0.5},
+                                                      {74, 0.5}, {72, 1.0}, {70, 0.5}, {67, 1.5}};
+    double at = 0.25;
+    for (const auto& [note, len] : line)
+    {
+        melody.push_back({at, at + len * 0.8, note});
+        at += len;
+    }
+    s.push_back({5,
+                 "16_full_wet_melody",
+                 "Mélodie de lead, MIX à fond (VOLUME 0,5) : seulement la cuve, sans le son direct.",
+                 9.5,
+                 {{"osc1_octave", 2},
+                  {"osc1_wave", 1},
+                  {"osc2_octave", 1},
+                  {"osc2_wave", 0},
+                  {"osc2_freq", 0.01f},
+                  {"cutoff", 2500.0f},
+                  {"resonance", 0.2f},
+                  {"env_amt", 0.25f},
+                  {"attack", 0.005f},
+                  {"decay", 0.4f},
+                  {"sustain", 0.6f},
+                  {"release", 0.25f},
+                  {"volume", 0.5f},
+                  {"reverb_mix", 1.0f}},
+                 melody,
+                 nullptr});
     return s;
+}
+
+// Charge CPU du processor complet (×4, reverb comprise), en % d'un cœur : temps de calcul / durée audio.
+int bench()
+{
+    const auto run = [](bool poly)
+    {
+        GrandmotherzProcessor p;
+        p.setPlayConfigDetails(0, 2, rate, block);
+        if (poly)
+        {
+            setParam(p, "voice_mode", 1);
+            setParam(p, "poly_voices", 8);
+        }
+        setParam(p, "reverb_mix", 0.3f);
+        setParam(p, "mod_wheel", 0.5f);
+        p.prepareToPlay(rate, block);
+        juce::AudioBuffer<float> buf(2, block);
+        juce::MidiBuffer midi;
+        for (int i = 0; i < (poly ? 8 : 1); ++i)
+            midi.addEvent(juce::MidiMessage::noteOn(1, 48 + 3 * i, 0.8f), 0);
+        const double seconds = 20.0;
+        const int blocks = static_cast<int>(seconds * rate / block);
+        const auto t0 = juce::Time::getHighResolutionTicks();
+        for (int b = 0; b < blocks; ++b)
+        {
+            p.processBlock(buf, midi);
+            midi.clear();
+        }
+        const double elapsed =
+            juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - t0);
+        std::printf("%-22s %5.2f %% d'un cœur (%.0f s d'audio en %.2f s)\n",
+                    poly ? "POLY 8 voix, ×4" : "MONO, ×4", 100.0 * elapsed / seconds, seconds, elapsed);
+    };
+    run(false);
+    run(true);
+    return 0;
 }
 
 int renderWavs(const juce::File& dir, int phase)
@@ -422,10 +563,12 @@ int renderUi(const juce::File& dir)
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (argc == 2 && juce::String(argv[1]) == "--bench")
+        return bench();
     const juce::String mode = argc >= 3 ? juce::String(argv[1]) : juce::String();
     if (mode != "--ui" && mode != "--wav")
     {
-        std::fprintf(stderr, "usage : GmzRender --ui <dossier> | --wav <dossier> [phase]\n");
+        std::fprintf(stderr, "usage : GmzRender --ui <dossier> | --wav <dossier> [phase] | --bench\n");
         return 1;
     }
     const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argv[2]);

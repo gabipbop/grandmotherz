@@ -49,6 +49,22 @@ les profondeurs H15 (pitch ±2 octaves, loi quadratique), H16 (coupure ±5 octav
 | `pitchBendDefaultSemitones` | 2 demi-tons (0–12) | réglage global v1.1.3 | — (testé) |
 | `wheelSmoothingSeconds` | 2 ms | sécurité (pas MIDI) | molette PITCH lente : pas de marches audibles |
 | `kbVelRangeVolts` | 10 V (−5..+5 ou 0..+10) | manuel | — |
+**Checkpoint de la phase 5 (10/12/2026)** : reverb validée par Gaby (« je valide la reverb !! ») : H8, H18, H19 et
+`springWetGain` restent tels quels.
+
+| `springT60Seconds` | 2,5 s | H8 | enregistrement de la cuve sur un clic, courbe de Schroeder (testé : 2,49 s) |
+| `springDelaySecondsA` / `B` | 46 / 53 ms | H18 | écart entre les échos sur un clic |
+| `springTransitionHz` | 4,3 kHz | H19 | spectrogramme d'un clic : fin des chirps graves |
+| `springDispersionA` / `B` | 0,62 / 0,58 | H19 | pente des chirps (testé : 3 kHz arrive 13 ms après 400 Hz) |
+| `springLowSections` | 100 | Välimäki et al. 2010 | longueur des chirps |
+| `springHighSections` / `springHighDispersion` | 60 / −0,6 | Välimäki et al. 2010 | chirps aigus (discrets) |
+| `springHighDelayRatio` / `springHighT60Seconds` / `springHighLevel` | 1/2,3 / 1 s / 0,3 | à l'oreille | brillance de la queue |
+| `springModSeconds` / `springModHzA` / `B` | ±50 µs, 0,31 / 0,43 Hz | §9 « modulation infime » | queue tenue : pas de chorus audible |
+| `springPreLowHz` / `springPreHighHz` | 100 Hz / 5 kHz | §9 transducteur | réponse de la cuve au bruit rose |
+| `springPostLowHz` / `springPostHighHz` | 80 Hz / 4,5 kHz | capteur | idem |
+| `springDriveVolts` / `springDriveAmount` | 5 V / 0,7 | §9 « légère saturation » | MIX à fond sur une basse poussée |
+| `springWetGain` | 1,4 | mesuré : mouillé au même RMS que le sec (scie 220 Hz) | rendu `16_full_wet_melody` |
+| `springShockVolts` / `springShockSeconds` | 12 V / 4 ms | à l'oreille | rendu `15_tank_shock` |
 | `outputDcBlockHz` | 5 Hz | sécurité | — |
 | `outputClipKnee` | 0,85 | sécurité | ne doit jamais s'entendre en jeu normal |
 
