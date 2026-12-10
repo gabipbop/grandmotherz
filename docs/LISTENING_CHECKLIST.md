@@ -4,7 +4,11 @@ Rendus produits par `build/debug/GmzRender --wav renders/<phase>` (WAV 48 kHz / 
 processor complet avec suréchantillonnage ×4). Le dossier `renders/` n'est pas versionné : relancer la commande pour
 régénérer. Pour chaque question, une réponse courte suffit (« ok », « trop », « pas assez », « bizarre à 3 s »…).
 
-## Phase 3 — Voix (10/12/2026)
+## Phase 3 — Voix (10/12/2026) : validée
+
+**Réponse de Gaby (10/12/2026)** : « parfait pour les sons, c'est pile ce que je veux ». Les neuf questions
+sont considérées comme « ok » : aucune constante n'est modifiée, les valeurs de `docs/CALIBRATION.md` sont validées
+à l'écoute pour la phase 3.
 
 Fichiers dans `renders/phase3/` :
 

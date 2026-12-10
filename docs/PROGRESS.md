@@ -7,7 +7,7 @@ noir sans clavier).
 ## Phase 2 — Squelette : validée par Gaby le 10/12/2026 (chargé dans Ableton), mergée dans `main`, tag `v0.2.0`
 Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau assombri (#0a0a0a) à la demande de Gaby.
 
-## Phase 3 — Voix : en cours (branche `phase-3-voix`), en attente du checkpoint d'écoute
+## Phase 3 — Voix : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.3.0`
 
 ### Plan
 - `gmz_core` : `Calibration.h`, `DSP/` (Utilities, Glide, Vco, Mixer, Ladder porté de TORO, Adsr repris de TORO),
@@ -26,7 +26,7 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 - Rendus `renders/phase3/*.wav` (48 kHz / 24 bits, crêtes entre −6 et −10 dBFS, aucun DC).
 
 ### À faire
-- Checkpoint d'écoute de Gaby (`docs/LISTENING_CHECKLIST.md`), puis calage des constantes et merge dans `main`.
+- ~~Checkpoint d'écoute~~ : validé tel quel (« pile ce que je veux »), aucune constante modifiée.
 - Sauvegarder les réglages globaux de la voix dans le state (avec le menu, phase 8).
 - Mesurer le CPU (cible < 5 % d'un cœur M1 en MONO, < 25 % en POLY 8 voix) ; pas encore optimisé (tan et exp2 par
   échantillon et par voix).

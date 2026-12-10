@@ -1,7 +1,7 @@
 # Changelog
 
-## [Non publié]
-### Phase 3 — Voix (branche `phase-3-voix`)
+## [0.3.0] — 10/12/2026
+### Phase 3 — Voix (validée à l'écoute par Gaby)
 - Voix complète : glide (LCR/LCT/EXP, Gated, Legato), 2 VCO PolyBLEP/BLAMP (4 formes, octaves, FREQUENCY, sync dur,
   LIN FM, PWM, drift, Pitch Variance), bruit blanc, mixeur saturant couplé DC, ladder 24 dB porté de TORO, ADSR
   2 ms–13 s à loi mesurée, VCA ENV / KB RLS / DRONE, volume. Patch init qui sonne sans câble.

@@ -4,6 +4,10 @@ Constantes incertaines du son, toutes dans [`Source/Calibration.h`](../Source/Ca
 vient la valeur et comment la vérifier. On les ajuste à l'écoute (checkpoints) puis contre des enregistrements du
 hardware (phase 9). Hypothèses numérotées : §17 de la spec.
 
+**Checkpoint de la phase 3 (10/12/2026)** : Gaby a validé à l'écoute les six rendus de `renders/phase3/`
+(« parfait pour les sons, c'est pile ce que je veux »). Toutes les valeurs ci-dessous sont donc **validées à
+l'oreille** en l'état ; elles restent à confronter au hardware en phase 9.
+
 | Constante | Valeur | Origine | Comment la vérifier |
 |---|---|---|---|
 | `glideMaxSeconds` | 5 s | H1 | glide à fond sur une octave, mesurer la durée |
