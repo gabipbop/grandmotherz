@@ -11,11 +11,14 @@ GrandmotherzProcessor::GrandmotherzProcessor()
 {
     namespace p = gmz::params;
     const auto get = [this](const char* id) { return state.getRawParameterValue(id); };
-    raw = {get(p::glide),    get(p::legatoGlide), get(p::osc1Octave), get(p::osc1Wave),  get(p::osc2Octave),
-           get(p::osc2Freq), get(p::osc2Wave),    get(p::oscSync),    get(p::fineTune),  get(p::mixOsc1),
-           get(p::mixOsc2),  get(p::mixNoise),    get(p::cutoff),     get(p::resonance), get(p::kbdTrack),
-           get(p::envAmt),   get(p::attack),      get(p::decay),      get(p::sustain),   get(p::release),
-           get(p::vcaMode),  get(p::volume),      get(p::voiceMode),  get(p::polyVoices)};
+    raw = {get(p::glide),      get(p::legatoGlide), get(p::osc1Octave),  get(p::osc1Wave),
+           get(p::osc2Octave), get(p::osc2Freq),    get(p::osc2Wave),    get(p::oscSync),
+           get(p::fineTune),   get(p::mixOsc1),     get(p::mixOsc2),     get(p::mixNoise),
+           get(p::cutoff),     get(p::resonance),   get(p::kbdTrack),    get(p::envAmt),
+           get(p::attack),     get(p::decay),       get(p::sustain),     get(p::release),
+           get(p::vcaMode),    get(p::volume),      get(p::voiceMode),   get(p::polyVoices),
+           get(p::lfoRate),    get(p::lfoWave),     get(p::lfoPitchAmt), get(p::lfoCutoffAmt),
+           get(p::lfoPwAmt),   get(p::pitchWheel),  get(p::modWheel)};
 }
 
 gmz::EngineParams GrandmotherzProcessor::readParams() const noexcept
@@ -47,7 +50,26 @@ gmz::EngineParams GrandmotherzProcessor::readParams() const noexcept
     e.volume = f(raw.volume);
     e.voiceMode = i(raw.voiceMode) == 1 ? gmz::VoiceMode::poly : gmz::VoiceMode::mono;
     e.polyVoices = i(raw.polyVoices);
+    e.lfoRateHz = f(raw.lfoRate);
+    e.lfoWave = i(raw.lfoWave);
+    e.lfoPitchAmt = f(raw.lfoPitchAmt);
+    e.lfoCutoffAmt = f(raw.lfoCutoffAmt);
+    e.lfoPwAmt = f(raw.lfoPwAmt);
     return e;
+}
+
+// Paramètres pitch_wheel et mod_wheel : ne s'imposent au moteur que s'ils ont bougé depuis le dernier bloc,
+// pour ne pas écraser une valeur reçue en MIDI.
+void GrandmotherzProcessor::readWheels() noexcept
+{
+    const float pw = raw.pitchWheel->load(std::memory_order_relaxed);
+    const float mw = raw.modWheel->load(std::memory_order_relaxed);
+    if (pw != lastPitchParam)
+        engine.setPitchWheel(pw);
+    if (mw != lastModParam)
+        engine.setModWheel(mw);
+    lastPitchParam = pw;
+    lastModParam = mw;
 }
 
 void GrandmotherzProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
@@ -60,6 +82,10 @@ void GrandmotherzProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
 
     engine.prepare(sampleRate * oversamplingFactor);
     engine.setSettings({});
+    lastPitchParam = raw.pitchWheel->load();
+    lastModParam = raw.modWheel->load();
+    engine.setPitchWheel(lastPitchParam);
+    engine.setModWheel(lastModParam);
     engine.setParams(readParams());
     setLatencySamples(juce::roundToInt(oversampling->getLatencyInSamples()));
 }
@@ -81,6 +107,22 @@ void GrandmotherzProcessor::handleMidi(const juce::MidiMessage& m) noexcept
         engine.noteOff(m.getNoteNumber());
     else if (m.isAllNotesOff() || m.isAllSoundOff())
         engine.allNotesOff();
+    else if (m.isPitchWheel())
+    {
+        // 14 bits, centre 8192 : les deux butées donnent exactement ±1.
+        const int v = m.getPitchWheelValue() - 8192;
+        engine.setPitchWheel(static_cast<float>(v) / (v >= 0 ? 8191.0f : 8192.0f));
+    }
+    else if (m.isController() && m.getControllerNumber() == 1)
+    {
+        // MOD : CC1 seul (0..127), affiné par CC33 (14 bits) s'il suit.
+        modMsb = m.getControllerValue();
+        engine.setModWheel(static_cast<float>(modMsb) / 127.0f);
+    }
+    else if (m.isController() && m.getControllerNumber() == 33)
+    {
+        engine.setModWheel(static_cast<float>(modMsb * 128 + m.getControllerValue()) / 16383.0f);
+    }
 }
 
 void GrandmotherzProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -94,6 +136,7 @@ void GrandmotherzProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     }
 
     engine.setParams(readParams());
+    readWheels();
 
     // Par tranches de maxBlock (au cas où l'hôte enverrait plus que prévu), MIDI à l'échantillon près.
     for (int start = 0; start < total; start += maxBlock)

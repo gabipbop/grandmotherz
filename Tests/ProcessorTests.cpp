@@ -1,6 +1,7 @@
 #include "Parameters.h"
 #include "PluginProcessor.h"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -76,4 +77,35 @@ TEST_CASE("L'état se sauvegarde et se recharge", "[processor]")
     GrandmotherzProcessor b;
     b.setStateInformation(block.getData(), static_cast<int>(block.getSize()));
     REQUIRE(b.getState().getRawParameterValue(gmz::params::volume)->load() == 0.25f);
+}
+
+TEST_CASE("Molettes : pitch bend et CC1/CC33 en MIDI, puis automation", "[processor][mod]")
+{
+    GrandmotherzProcessor p;
+    p.prepareToPlay(48000.0, 256);
+    juce::AudioBuffer<float> buffer(2, 256);
+    juce::MidiBuffer midi;
+
+    midi.addEvent(juce::MidiMessage::pitchWheel(1, 16383), 0);
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 1, 127), 10);
+    p.processBlock(buffer, midi);
+    REQUIRE(p.getEngine().getPitchWheel() == 1.0f);
+    REQUIRE(p.getEngine().getModWheel() == 1.0f);
+
+    midi.clear();
+    midi.addEvent(juce::MidiMessage::pitchWheel(1, 0), 0);
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 1, 64), 0);
+    midi.addEvent(juce::MidiMessage::controllerEvent(1, 33, 0), 1);
+    p.processBlock(buffer, midi);
+    REQUIRE(p.getEngine().getPitchWheel() == -1.0f);
+    REQUIRE(p.getEngine().getModWheel() == Catch::Approx(64.0 * 128.0 / 16383.0));
+
+    // Une valeur reçue en MIDI tient tant que le paramètre ne bouge pas ; l'automation reprend la main
+    // ensuite.
+    midi.clear();
+    p.processBlock(buffer, midi);
+    REQUIRE(p.getEngine().getPitchWheel() == -1.0f);
+    p.getState().getParameter(gmz::params::modWheel)->setValueNotifyingHost(0.25f);
+    p.processBlock(buffer, midi);
+    REQUIRE(p.getEngine().getModWheel() == 0.25f);
 }

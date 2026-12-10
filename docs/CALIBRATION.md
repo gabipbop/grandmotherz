@@ -37,6 +37,18 @@ l'oreille** en l'état ; elles restent à confronter au hardware en phase 9.
 | `multiTrigFastSeconds` / `Slow` | 4 ms / 20 ms | §3.1 | — |
 | `hpfMinHz` / `hpfMaxHz` | 20 Hz / 5 kHz | H10 | course du HIGH PASS |
 | `attenuatorNormalVolts` | +8 V | manuel (entrée normalisée) | — |
+**Checkpoint de la phase 4 (10/12/2026)** : rendus `renders/phase4/` validés par Gaby (« très bien »), y compris
+les profondeurs H15 (pitch ±2 octaves, loi quadratique), H16 (coupure ±5 octaves) et H17 (PWM ±45 %).
+
+| `lfoRateMinHz` / `lfoRateMaxHz` | 0,07 Hz / 1,3 kHz | manuel | — (testé) |
+| `lfoPeakVolts` | 5 V | manuel (WAVE OUT 10 V c. à c., S/H ±5 V) | — |
+| `lfoSyncThresholdVolts` | 1 V (réarmement sous 0,5 V) | §10 | — |
+| `lfoPitchMaxOctaves` / `lfoPitchAmtExponent` | ±2 octaves, loi quadratique | H15 | PITCH AMT et MOD à fond, mesurer l'excursion d'un VCO |
+| `lfoCutoffMaxOctaves` | ±5 octaves | H16 | CUTOFF AMT à fond, résonance haute, suivre la note du filtre |
+| `lfoPwMaxSwing` | ±45 % | H17 | carré + PW AMT à fond, regarder les butées |
+| `pitchBendDefaultSemitones` | 2 demi-tons (0–12) | réglage global v1.1.3 | — (testé) |
+| `wheelSmoothingSeconds` | 2 ms | sécurité (pas MIDI) | molette PITCH lente : pas de marches audibles |
+| `kbVelRangeVolts` | 10 V (−5..+5 ou 0..+10) | manuel | — |
 | `outputDcBlockHz` | 5 Hz | sécurité | — |
 | `outputClipKnee` | 0,85 | sécurité | ne doit jamais s'entendre en jeu normal |
 

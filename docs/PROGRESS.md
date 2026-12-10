@@ -31,3 +31,34 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 - Mesurer le CPU (cible < 5 % d'un cœur M1 en MONO, < 25 % en POLY 8 voix) ; pas encore optimisé (tan et exp2 par
   échantillon et par voix).
 - Phase 4 : LFO, S/H, molettes, pitch bend, KB VEL.
+
+## Phase 4 — Modulation : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.4.0`
+
+### Plan
+- `gmz_core` : `DSP/Lfo.h` (RATE 0,07 Hz–1,3 kHz exponentiel + RATE IN 1 V/oct, sinus / scie descendante / rampe
+  montante / carré, ±5 V, anti-repliement PolyBLEP pour monter en audio, reset de phase par front montant > 1 V
+  sur SYNC IN, S/H : bruit échantillonné à chaque début de cycle).
+- `Engine` : un seul LFO global (aussi en POLY), profondeurs PITCH / CUTOFF / PULSE WIDTH AMT × molette MOD,
+  molette PITCH (plage 0–12 demi-tons, défaut 2) sur OSC 1 et OSC 2, même modulation pour toutes les voix.
+  Vélocité mémorisée par voix pour KB VEL OUT (non câblée).
+- Plugin : paramètres `lfo_rate`, `lfo_wave`, `lfo_pitch_amt`, `lfo_cutoff_amt`, `lfo_pw_amt`, `pitch_wheel`,
+  `mod_wheel` ; MIDI pitch bend, CC1 + CC33 (14 bits).
+- Tests d'abord : fréquence aux bornes, formes et sens, S/H une fois par cycle, MOD à 0 = aucune modulation, pitch
+  bend ±2 demi-tons exacts, modulation identique sur toutes les voix en POLY.
+- `GmzRender --wav renders/phase4 4` : vibrato, wobble dub, PWM lente, S/H sur la coupure, LFO en audio (FM).
+
+### Fait
+- LFO, S/H, molettes MOD et PITCH, vélocité par voix, 7 paramètres APVTS ; MIDI pitch bend, CC1 + CC33.
+- 40 tests verts (9 nouveaux) sur les presets debug, tests (`-Werror`), asan et release ; zéro warning.
+  Couvert : RATE aux bornes (0,07 Hz et 1,3 kHz à ±0,1 %), formes et sens, ±5 V, justesse en audio, S/H une fois
+  par cycle, SYNC IN sur front montant, MOD à 0 = aucune modulation, profondeurs max (H15, H16), pitch bend ±200 cents
+  à ±1 cent et plage 0–12, POLY identique sur toutes les voix (même une note jouée en retard), vélocité sans effet sur
+  le son, molettes MIDI puis automation dans le processor.
+- pluginval niveau 5 : SUCCESS ; `auval` : AU VALIDATION SUCCEEDED.
+- Rendus `renders/phase4/*.wav` (5 fichiers, crêtes entre −6 et −10 dBFS, aucun DC), questions dans
+  `docs/LISTENING_CHECKLIST.md`.
+
+### À faire
+- ~~Checkpoint d'écoute~~ : validé tel quel (H15–H17 comprises).
+- SHIFT + RATE (réglage fin) et LED de rythme : dans l'UI (phase 7). RATE IN, SYNC IN, WAVE OUT, S/H OUT, KB VEL OUT :
+  câblables avec la patch bay (phase 7). Plage du pitch bend et plage de KB VEL OUT : menu des réglages (phase 8).
