@@ -6,8 +6,8 @@ namespace
 {
 namespace colours
 {
-const juce::Colour panel{0xff141414};
-const juce::Colour panelEdge{0xff0a0a0a};
+const juce::Colour panel{0xff0a0a0a};
+const juce::Colour panelEdge{0xff050505};
 const juce::Colour silk{0xffc9c9c9};     // sérigraphie gris clair
 const juce::Colour frame{0xff8c8c8c};    // liseré des modules
 const juce::Colour redOn{0xffe0301e};
@@ -64,7 +64,7 @@ void Panel::paint(juce::Graphics& g)
     g.addTransform(juce::AffineTransform::scale(scale));
 
     const juce::Rectangle<float> all{0.0f, 0.0f, static_cast<float>(baseWidth), static_cast<float>(baseHeight)};
-    g.setGradientFill(juce::ColourGradient(colours::panel.brighter(0.06f), 0.0f, 0.0f, colours::panel,
+    g.setGradientFill(juce::ColourGradient(colours::panel.brighter(0.015f), 0.0f, 0.0f, colours::panel,
                                            0.0f, all.getHeight(), false));
     g.fillAll();
     g.setColour(colours::panelEdge);
