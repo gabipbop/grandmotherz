@@ -58,6 +58,31 @@ inline constexpr float lfoPwMaxSwing = 0.45f;        // H17 : PULSE WIDTH AMT à
 inline constexpr float pitchBendDefaultSemitones = 2.0f; // réglage global v1.1.3 : 0 (off) à 12, défaut 2
 inline constexpr float wheelSmoothingSeconds = 0.002f;   // lissage des molettes (pas de MIDI → pas audibles)
 
+// --- Reverb à ressort (§9, cuve à 2 ressorts) ---------------------------------------------------------
+inline constexpr float springT60Seconds = 2.5f;      // H8 : décroissance de la cuve
+inline constexpr float springDelaySecondsA = 0.046f; // H18 : aller-retour du ressort A (écho)
+inline constexpr float springDelaySecondsB = 0.053f; // H18 : ressort B, légèrement désaccordé
+inline constexpr float springTransitionHz = 4300.0f; // H19 : fin des chirps graves (fréquence de transition)
+inline constexpr float springDispersionA = 0.62f;    // H19 : coefficient des allpass étirés (ressort A)
+inline constexpr float springDispersionB = 0.58f;    // H19 : ressort B
+inline constexpr int springLowSections = 100; // H19 : allpass étirés par ressort (Välimäki et al. 2010)
+inline constexpr int springHighSections = 60; // chirps aigus : allpass d'ordre 1, coefficient négatif
+inline constexpr float springHighDispersion = -0.6f;
+inline constexpr float springHighDelayRatio = 1.0f / 2.3f; // boucle des aigus plus courte
+inline constexpr float springHighT60Seconds = 1.0f;        // les aigus meurent plus vite (absorption)
+inline constexpr float springHighLevel = 0.3f;             // part des chirps aigus dans la sortie
+inline constexpr float springModSeconds = 0.00005f;        // modulation infime de la longueur (±50 µs)
+inline constexpr float springModHzA = 0.31f, springModHzB = 0.43f;
+inline constexpr float springPreLowHz = 100.0f; // transducteur d'entrée : passe-bande ~100 Hz–5 kHz
+inline constexpr float springPreHighHz = 5000.0f;
+inline constexpr float springPostLowHz = 80.0f; // capteur de sortie
+inline constexpr float springPostHighHz = 4500.0f;
+inline constexpr float springDriveVolts = 5.0f;     // tension qui mène le driver à tanh(1)
+inline constexpr float springDriveAmount = 0.7f;    // saturation légère du driver
+inline constexpr float springWetGain = 1.4f;        // mesuré : mouillé au même RMS que le sec (scie 220 Hz)
+inline constexpr float springShockVolts = 12.0f;    // choc : impulsion injectée dans les ressorts
+inline constexpr float springShockSeconds = 0.004f; // durée du choc (bruit décroissant)
+
 // --- Utilitaires et sortie ----------------------------------------------------------------------------
 inline constexpr float hpfMinHz = 20.0f; // H10
 inline constexpr float hpfMaxHz = 5000.0f;

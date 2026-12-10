@@ -31,7 +31,6 @@ struct EngineParams
     float envAmt = 0.4f;                                                 // −1..+1
     float attack = 0.005f, decay = 0.4f, sustain = 0.6f, release = 0.3f; // secondes, 0..1
     int vcaMode = 0;                                                     // 0..2 = env kb_rls drone
-    float volume = 0.7f;
     VoiceMode voiceMode = VoiceMode::mono;
     int polyVoices = 6;
     // MODULATION (§10). Les molettes ne sont pas ici : elles suivent aussi le MIDI (setPitchWheel /
@@ -90,7 +89,8 @@ public:
     void noteOff(int note) noexcept;
     void allNotesOff() noexcept;
 
-    // Rend numSamples échantillons (fréquence suréchantillonnée), sortie ±1.
+    // Rend numSamples échantillons (fréquence suréchantillonnée) : somme des voix à la sortie du VCA, en
+    // volts (gain 1/√N en POLY). La reverb, MIX et VOLUME suivent dans OutputStage, à la fréquence de base.
     void render(float* out, int numSamples) noexcept;
 
     const VoiceAllocator& allocator() const noexcept { return alloc; }
@@ -120,9 +120,8 @@ private:
     Cables cables;
     float pitchWheel = 0.0f, modWheel = 0.0f;
     dsp::Lfo modLfo;
-    dsp::Smoother cutoff, resonance, mix1, mix2, mixNoise, osc2Semis, fine, envAmt, volume;
+    dsp::Smoother cutoff, resonance, mix1, mix2, mixNoise, osc2Semis, fine, envAmt;
     dsp::Smoother pitchAmt, cutoffAmt, pwAmt, bendWheel, modWheelSmooth;
-    dsp::OnePole dcBlock;
     bool smoothersPrimed = false;
 };
 } // namespace gmz

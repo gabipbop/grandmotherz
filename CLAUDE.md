@@ -44,4 +44,6 @@ logique pure. 4. Implémenter, refactorer. 5. Build debug + release, zéro warni
 9. Commit (Conventional Commits en français), puis `PROGRESS.md`, `CHANGELOG.md`, `DECISIONS.md`.
 Une branche par phase (`phase-3-voix`…), merge dans `main` en local après validation de Gaby.
 Checkpoints d'écoute (phases 3, 4, 5, 6, 10) : rendus WAV + questions dans `docs/LISTENING_CHECKLIST.md`.
+À chaque fin de phase (demande de Gaby, 10/12/2026) : refaire la capture du panneau (`GmzRender --ui renders/ui`)
+et l'ouvrir dans Aperçu avec le dossier des WAV.
 Si une étape échoue deux fois pour la même raison : s'arrêter, résumer dans `PROGRESS.md`, demander à Gaby.

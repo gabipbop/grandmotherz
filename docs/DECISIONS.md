@@ -65,3 +65,29 @@ forum (voir les sources en fin de spec).
 - **Aperçu de la patch bay** : `Cables` (seule entrée CUTOFF IN, source S/H ou WAVE OUT) pour le rendu S/H → coupure.
   Sera remplacé par la patch bay de la phase 7 ; non exposé dans l'UI ni dans le state.
 - `GmzRender --wav <dossier> [phase]` : scénarios regroupés par phase.
+
+## ADR-007 — Phase 5 : reverb à ressort et chaîne de sortie (10/12/2026)
+- **Où** : la reverb et toute la chaîne de sortie (MIX, EURORACK OUT, VOLUME, couplage AC, écrêtage doux) passent
+  dans `Engine/OutputStage`, à la **fréquence de base**, après la décimation du ×4. Le moteur rend désormais la somme
+  des voix à la sortie du VCA, en volts. Raisons : la cuve ne produit rien au-dessus de ~5 kHz (le ×4 ne lui
+  apporte rien), le coût de la dispersion est divisé par 4, et K = fs / (2 fC) reste un petit entier.
+  Contrepartie : l'écrêtage doux de sécurité n'est plus suréchantillonné ; il ne doit de toute façon jamais
+  s'entendre en jeu normal (coude à 0,85).
+- **Modèle** : Välimäki, Parker et Abel, « Parametric spring reverberation effect », JAES 58(7/8), 2010. Par ressort,
+  une boucle de chirps graves (100 allpass étirés, passe-bas à fC dans la boucle) et une boucle de chirps aigus
+  (60 allpass d'ordre 1 à coefficient négatif, passe-haut à fC, boucle 2,3 fois plus courte, T60 1 s). Sortie prise
+  à mi-ligne (trajet d'un bout à l'autre), échos à chaque aller-retour. Gain de boucle calculé depuis le T60 (H8).
+  Deux ressorts désaccordés (H18, H19). Pas de multi-tap de « pré-écho » : la boucle suffit à l'écoute ; à revoir en
+  phase 9 contre un enregistrement si besoin.
+- **Option HQ** : non créée. Le modèle complet (100 allpass par ressort) coûte peu (voir la mesure CPU dans
+  `PROGRESS.md`), il n'y a donc rien à dégrader : un seul niveau de qualité, le plus fidèle.
+- **MIX** : fondu linéaire sec / mouillé (0 = sec exact, 1 = mouillé seul). REVERB OUT (100 % mouillé) et
+  EURORACK OUT (après MIX, couplé AC, avant VOLUME) sont calculés à chaque échantillon dans `OutputFrame`, prêts
+  pour la patch bay (phase 7). REVERB IN est normalisé sur la sortie du VCA.
+- **Choc** : paramètre `reverb_shock` (booléen automatisable ; chaque passage à « on » fait claquer la cuve) et
+  `OutputStage::shock()` pour l'entrée trigger cachée. Bruit large bande décroissant de 4 ms injecté directement
+  dans les ressorts.
+- `reverb_mix` par défaut à 0,15 (§14) : le patch init a désormais un peu de cuve. Les rendus des phases 3 et 4,
+  s'ils sont relancés, l'incluront aussi.
+- Test « aucune allocation » : `operator new` remplacé dans l'exécutable de tests, compteur actif seulement pendant
+  le traitement.

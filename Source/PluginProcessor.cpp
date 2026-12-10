@@ -11,14 +11,14 @@ GrandmotherzProcessor::GrandmotherzProcessor()
 {
     namespace p = gmz::params;
     const auto get = [this](const char* id) { return state.getRawParameterValue(id); };
-    raw = {get(p::glide),      get(p::legatoGlide), get(p::osc1Octave),  get(p::osc1Wave),
-           get(p::osc2Octave), get(p::osc2Freq),    get(p::osc2Wave),    get(p::oscSync),
-           get(p::fineTune),   get(p::mixOsc1),     get(p::mixOsc2),     get(p::mixNoise),
-           get(p::cutoff),     get(p::resonance),   get(p::kbdTrack),    get(p::envAmt),
-           get(p::attack),     get(p::decay),       get(p::sustain),     get(p::release),
-           get(p::vcaMode),    get(p::volume),      get(p::voiceMode),   get(p::polyVoices),
-           get(p::lfoRate),    get(p::lfoWave),     get(p::lfoPitchAmt), get(p::lfoCutoffAmt),
-           get(p::lfoPwAmt),   get(p::pitchWheel),  get(p::modWheel)};
+    raw = {
+        get(p::glide),    get(p::legatoGlide), get(p::osc1Octave),   get(p::osc1Wave),   get(p::osc2Octave),
+        get(p::osc2Freq), get(p::osc2Wave),    get(p::oscSync),      get(p::fineTune),   get(p::mixOsc1),
+        get(p::mixOsc2),  get(p::mixNoise),    get(p::cutoff),       get(p::resonance),  get(p::kbdTrack),
+        get(p::envAmt),   get(p::attack),      get(p::decay),        get(p::sustain),    get(p::release),
+        get(p::vcaMode),  get(p::volume),      get(p::voiceMode),    get(p::polyVoices), get(p::lfoRate),
+        get(p::lfoWave),  get(p::lfoPitchAmt), get(p::lfoCutoffAmt), get(p::lfoPwAmt),   get(p::pitchWheel),
+        get(p::modWheel), get(p::reverbMix),   get(p::reverbShock)};
 }
 
 gmz::EngineParams GrandmotherzProcessor::readParams() const noexcept
@@ -47,7 +47,6 @@ gmz::EngineParams GrandmotherzProcessor::readParams() const noexcept
     e.sustain = f(raw.sustain);
     e.release = f(raw.release);
     e.vcaMode = i(raw.vcaMode);
-    e.volume = f(raw.volume);
     e.voiceMode = i(raw.voiceMode) == 1 ? gmz::VoiceMode::poly : gmz::VoiceMode::mono;
     e.polyVoices = i(raw.polyVoices);
     e.lfoRateHz = f(raw.lfoRate);
@@ -81,6 +80,10 @@ void GrandmotherzProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     mono.setSize(1, maxBlock);
 
     engine.prepare(sampleRate * oversamplingFactor);
+    output.prepare(sampleRate);
+    output.setMix(raw.reverbMix->load());
+    output.setVolume(raw.volume->load());
+    shockWasOn = raw.reverbShock->load() > 0.5f;
     engine.setSettings({});
     lastPitchParam = raw.pitchWheel->load();
     lastModParam = raw.modWheel->load();
@@ -137,6 +140,12 @@ void GrandmotherzProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
     engine.setParams(readParams());
     readWheels();
+    output.setMix(raw.reverbMix->load(std::memory_order_relaxed));
+    output.setVolume(raw.volume->load(std::memory_order_relaxed));
+    const bool shockOn = raw.reverbShock->load(std::memory_order_relaxed) > 0.5f;
+    if (shockOn && !shockWasOn)
+        output.shock();
+    shockWasOn = shockOn;
 
     // Par tranches de maxBlock (au cas où l'hôte enverrait plus que prévu), MIDI à l'échantillon près.
     for (int start = 0; start < total; start += maxBlock)
@@ -163,6 +172,11 @@ void GrandmotherzProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             engine.render(os + pos * oversamplingFactor, (len - pos) * oversamplingFactor);
 
         oversampling->processSamplesDown(base);
+
+        // Chaîne de sortie à la fréquence de base : reverb, MIX, VOLUME.
+        float* m = mono.getWritePointer(0);
+        for (int n = 0; n < len; ++n)
+            m[n] = output.processSample(m[n]).main;
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
             buffer.copyFrom(ch, start, mono, 0, 0, len);
     }

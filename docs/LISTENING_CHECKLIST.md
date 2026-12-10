@@ -68,3 +68,30 @@ Questions :
    numérique ? Le haut de course (1,3 kHz) va-t-il assez loin ?
 7. **Profondeurs max** (H15–H17) : PITCH ±2 octaves, CUTOFF ±5 octaves, PWM ±45 % à fond : trop, pas assez ?
 8. **Général** : quelque chose sonne-t-il « plugin » plutôt qu'« analogique » ? Où (fichier et seconde) ?
+
+## Phase 5 — Reverb à ressort (10/12/2026)
+
+Fichiers dans `renders/phase5/` (`build/debug/GmzRender --wav renders/phase5 5`) :
+
+| Fichier | Ce qu'on entend |
+|---|---|
+| `12_spring_hits.wav` | MIX 0,4 : quatre coups de bruit (« snare », 0,25 → 3,25 s) puis quatre clics très courts (4,25 → 7,25 s), queue libre jusqu'à 9,5 s |
+| `13_dub_bass_reverb.wav` | La basse dub de la phase 3 (05), MIX 0,3 |
+| `14_poly_chord_reverb.wav` | L'accord POLY de la phase 3 (06), MIX 0,35 |
+| `15_tank_shock.wav` | Choc de la cuve à vide à 0,5 s et 3 s, puis note grave tenue (5 s) et choc pendant la note (6 s), MIX 0,5 |
+| `16_full_wet_melody.wav` | Mélodie de lead, MIX à fond : la cuve seule, sans le son direct (VOLUME 0,5) |
+
+Questions :
+
+1. **Boing** (12) : les clics font-ils le « boing » métallique typique d'une cuve, avec les chirps qui « gouttent » ?
+   Trop, pas assez ?
+2. **Décroissance** (12, de 7,3 à 9,5 s) : la queue (T60 ≈ 2,5 s, H8) est-elle trop longue, trop courte ?
+3. **Écho du ressort** (12) : entends-tu le flutter des allers-retours (46 et 53 ms, H18) ? Trop régulier, trop
+   présent ?
+4. **Couleur** : la cuve est-elle assez sombre et « mono » (rien au-dessus de ~5 kHz), ou trop terne ?
+5. **Dub** (13) : à MIX 0,3, la basse garde-t-elle son poids ? La cuve brouille-t-elle trop le bas ?
+6. **Accord** (14) : la cuve flatte-t-elle les accords, ou entends-tu des résonances métalliques gênantes ?
+7. **Choc** (15) : le claquement ressemble-t-il à une cuve qu'on cogne ? Trop fort, trop long ?
+8. **MIX à fond** (16) : sans le son direct, la mélodie reste-t-elle lisible ? Le niveau du mouillé (même RMS que le
+   sec) te va-t-il ?
+9. **Général** : quelque chose sonne-t-il « reverb numérique » plutôt que « ressort » ? Où (fichier et seconde) ?

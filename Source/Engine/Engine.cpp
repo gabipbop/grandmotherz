@@ -53,15 +53,13 @@ void Engine::prepare(double oversampledRate) noexcept
     sr = oversampledRate;
     for (int i = 0; i < maxVoices; ++i)
         voices[static_cast<std::size_t>(i)].prepare(sr, static_cast<uint32_t>(i + 1));
-    for (auto* s : {&cutoff, &resonance, &mix1, &mix2, &mixNoise, &osc2Semis, &fine, &envAmt, &volume})
+    for (auto* s : {&cutoff, &resonance, &mix1, &mix2, &mixNoise, &osc2Semis, &fine, &envAmt})
         s->prepare(sr);
     for (auto* s : {&pitchAmt, &cutoffAmt, &pwAmt})
         s->prepare(sr);
     bendWheel.prepare(sr, cal::wheelSmoothingSeconds);
     modWheelSmooth.prepare(sr, cal::wheelSmoothingSeconds);
     modLfo.prepare(sr);
-    dcBlock.prepare(sr);
-    dcBlock.setCutoff(cal::outputDcBlockHz);
     smoothersPrimed = false;
     reset();
 }
@@ -73,7 +71,6 @@ void Engine::reset() noexcept
         v.reset();
     seen = {};
     modLfo.reset();
-    dcBlock.reset();
 }
 
 void Engine::setSettings(const EngineSettings& s) noexcept
@@ -102,7 +99,6 @@ void Engine::setParams(const EngineParams& p) noexcept
         osc2Semis.snap(0.0f);
         fine.snap(p.fineTune * cal::fineTuneSemitones);
         envAmt.snap(p.envAmt * cal::envAmtOctaves);
-        volume.snap(p.volume);
         pitchAmt.snap(pitchDepthOctaves(p.lfoPitchAmt));
         cutoffAmt.snap(p.lfoCutoffAmt);
         pwAmt.snap(p.lfoPwAmt);
@@ -221,7 +217,6 @@ void Engine::render(float* out, int numSamples) noexcept
         f.osc2Semitones = osc2Semis.process(semisTarget);
         f.fineSemitones = fine.process(params.fineTune * cal::fineTuneSemitones);
         f.envAmtOctaves = envAmt.process(params.envAmt * cal::envAmtOctaves);
-        const float vol = volume.process(params.volume);
 
         const float lfo = modLfo.processSample(lfoHz) / cal::lfoPeakVolts; // ±1
         const float wheel = modWheelSmooth.process(modWheel);
@@ -247,9 +242,7 @@ void Engine::render(float* out, int numSamples) noexcept
             if (runs[static_cast<std::size_t>(i)])
                 sum += voices[static_cast<std::size_t>(i)].processSample(f, settings.voice);
 
-        // Chaîne de sortie : DC-block, volume, ±5 V → ±1, écrêtage doux de sécurité.
-        const float y = dcBlock.highpass(sum * sumGain) * vol / cal::outputVolts;
-        out[n] = dsp::softClip(y, cal::outputClipKnee);
+        out[n] = sum * sumGain; // sortie du VCA (V), vers la chaîne de sortie (OutputStage)
     }
 
     for (int i = 0; i < maxVoices; ++i)
