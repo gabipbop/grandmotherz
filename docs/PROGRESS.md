@@ -93,12 +93,12 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 - ~~Checkpoint d'écoute~~ : validé tel quel (H8, H18, H19, niveau du mouillé).
 - Patch bay (phase 7) : REVERB IN, REVERB OUT, EURORACK OUT, entrée trigger du choc.
 
-## Note pour la phase 7 (UI) — souhaits de Gaby, 10/12/2026
+## Note pour la phase 8 (UI) — souhaits de Gaby, 10/12/2026
 - Rendu **3D réaliste façon Synth Palace** : scène Blender scriptée, filmstrips de knobs, couches @1x / @2x.
 - **Grosse texture acier / métal** pour le panneau.
 - **Même disposition que les modules du vrai synthé** : chaque knob, sélecteur et jack à sa place exacte d'après
   `docs/reference/panel_black.png`.
-- Priorité actuelle : le son d'abord ; l'UI vient en phase 7.
+- Priorité actuelle : le son d'abord ; l'UI vient en phase 8 (après la patch bay).
 
 ## Phase 6 — ARP / SEQ : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.6.0`
 
@@ -125,3 +125,30 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 
 ### À faire
 - ~~Checkpoint d'écoute~~ : validé tel quel (H20, H21, swing, transposition).
+
+## Phase 7 — Patch bay : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.7.0`
+
+### Plan
+- `gmz_core` : `Patch/PatchBay` (topologie : 21 entrées, 16 sorties, 4 mults), adaptée de la PatchBay de DÉDALE.
+  Évaluation par échantillon dans le moteur (×4) : points globaux (LFO, ATT, HPF) puis chaque voix (entrées lues,
+  sorties écrites au fil de la voix), puis réduction des sorties de voix pour les points globaux. Feedback à un
+  échantillon. Règles POLY du §3.5.
+- Processor : tranches de 16 échantillons (MIDI, ARP / SEQ, REVERB / EURORACK OUT vues par le moteur), REVERB IN
+  rendu à part et décimé, CLOCK / ON/OFF / RESET IN vers l'ARP / SEQ, câbles dans le state, API connect /
+  disconnect pour l'UI (copie de la topologie par FIFO).
+- Tests d'abord (`Tests/PatchBayTests.cpp`), puis rendus `renders/phase7/`.
+
+### Fait
+- `PatchBay` + `JackReader` ; voix et moteur câblés : PITCH IN ×2, PWM IN (OSC 1), LIN FM, entrées du mixeur,
+  FILTER IN, ENV AMT IN, CUTOFF IN, TRIGGER IN, VCA AMT IN, VCA IN, REVERB IN, RATE IN, SYNC IN, HPF, ATT,
+  CLOCK / ON/OFF / RESET IN ; sorties GATE, KB, KB VEL, WAVE, S/H, OSC 1/2, MIXER, HPF, ATT, FILTER, ±ENV, CLOCK,
+  EURORACK, REVERB. Le câble d'aperçu `Cables` des phases 4 à 6 est remplacé par la vraie patch bay.
+- Sans câble, le son est identique au bit près à la v0.6.0 (rendus de la phase 6 comparés).
+- 13 tests patch bay + 1 test processor (FIFO, state, ancien state sans câbles). 76 tests verts sur debug /
+  tests / asan / release.
+- CPU (`GmzRender --bench`, Apple M5) : MONO 3,08 %, POLY 8 voix 10,53 % d'un cœur (tranches de 16 échantillons
+  et décimation sur 2 canaux : +0,3 point en MONO). pluginval 5 SUCCESS, auval OK.
+
+### À faire
+- ~~Checkpoint d'écoute~~ : validé tel quel (H22, H23, H24).
+- Phase 8 : UI (câbles dessinés, branchement à la souris via `connect` / `disconnect`).

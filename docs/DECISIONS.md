@@ -105,9 +105,44 @@ forum (voir les sources en fin de spec).
   (mesure de la période) ou pas à pas (chaque front avance d'un pas). Pas d'horloge MIDI : le transport de la DAW la
   remplace.
 - **KB VEL OUT** : en lecture, enveloppe d'accent 0..+5 V (H21) ; sinon la vélocité de la voix, comme avant. Le câble
-  KB VEL OUT → CUTOFF IN existe en aperçu dans `Cables` (rendu acid) en attendant la patch bay (phase 7).
+  KB VEL OUT → CUTOFF IN existait en aperçu dans `Cables` (rendu acid) ; remplacé par la patch bay (ADR-009).
 - **Boutons** TAP / TIE / REST / ACCENT : paramètres booléens automatisables, action sur le front montant (TAP devient
   ACCENT en REC, comme le panneau).
 - **State** : les 3 séquences sont sauvées dans un enfant `SEQUENCES` (texte `note:drapeaux`). Échange avec le thread
   audio par `juce::SpinLock` en try-lock seulement (jamais d'attente côté audio) et un drapeau atomique.
 - **POLY** : l'arp reste monophonique et tourne sur les voix (allocation normale du moteur).
+
+## ADR-009 — Phase 7 : patch bay (10/12/2026)
+- **Source** : `PatchBay` de DÉDALE (`../labrys/plugins/dedale/Source/Patch/PatchBay.h`), copiée et adaptée dans
+  `Source/Patch/PatchBay.h` (lecture seule de labrys). Repris : une entrée = un câble, une sortie = plusieurs, une
+  entrée lit la dernière valeur de la sortie reliée (feedback à un échantillon), détecteur de gate à hystérésis.
+  Ajouté : mults (4 jacks chacun, sorties entrantes sommées, pas de mult vers mult), noms stables des jacks
+  (snake_case) pour le state, contexte voix / global (`JackReader`).
+- **Topologie et tensions séparées** : `PatchBay` ne contient que les câbles (une trentaine d'octets, copiable entre
+  threads) ; les tensions vivent dans le moteur (`OutVolts` global + un par voix).
+- **Ordre d'évaluation** à chaque échantillon ×4 : LFO (RATE IN, SYNC IN), ATTENUATOR, HIGH PASS ; puis chaque voix
+  dans l'ordre du signal (clavier, OSC, mixeur, enveloppe, filtre, VCA) ; puis réduction des sorties de voix. Une
+  entrée qui lit une sortie calculée plus tard voit l'échantillon précédent : aucune boucle ne peut bloquer.
+- **POLY (§3.5)** : câble voix → voix lu dans la voix elle-même ; global → voix : même valeur pour toutes ; voix →
+  global : somme × 1/√N pour l'audio (OSC 1/2, MIXER, FILTER OUT, même gain que la sortie), dernière voix
+  déclenchée pour une CV (GATE, KB, KB VEL, ±ENV).
+- **Voix qui tournent** : sans câble, comme avant (son identique au bit près à la v0.6.0). Avec au moins un câble,
+  la voix MONO tourne en permanence (les VCO du hardware ne s'arrêtent jamais ; TRIGGER IN ou VCA AMT IN peuvent
+  ouvrir le VCA sans touche), et en POLY les voix déjà jouées continuent de tourner.
+- **Fréquence de base** : REVERB OUT et EURORACK OUT sont calculés après la décimation ; le moteur les voit avec au
+  plus une tranche de retard (16 échantillons, 0,33 ms à 48 kHz). REVERB IN est rendu comme un 2e canal ×4 puis
+  décimé avec la sortie du VCA. Le processor travaille donc par tranches de 16 échantillons (MIDI à l'échantillon,
+  ARP / SEQ, CLOCK / ON/OFF / RESET IN lus à chaque tranche).
+- **TRIGGER IN patché** : l'ADSR (et l'enveloppe KB RLS) suit le câble ; le GATE du clavier ne sert plus qu'au
+  glide gaté et à GATE OUT. Débrancher rend l'enveloppe à l'état de la touche.
+- **PWM IN** n'agit que sur OSC 1 (manuel) ; avant la phase 7, le champ inutilisé visait les deux OSC.
+- **WAVE OUT d'OSC 1/2** : ±5 V sans couplage AC modélisé (pour qu'OSC 1 OUT → OSC 1 IN sonne comme la
+  normalisation).
+- **MULT** : la spec (somme de toutes les sorties) prime sur la note du manuel (seulement de l'audio couplé AC) :
+  le plugin somme aussi des CV, sans danger.
+- **State** : enfant `CABLES` (`from` / `to` par nom de jack). Un ancien state sans `CABLES` donne un patch vide ;
+  un câble impossible (preset abîmé) est ignoré.
+- **Thread** : `connect` / `disconnect` / `unplug` / `setPatch` depuis le message thread ; une copie de référence
+  sous `CriticalSection` (jamais prise par le thread audio) et une FIFO (`juce::AbstractFifo`, 32 copies) vers le
+  thread audio, qui applique la dernière au début du bloc. FIFO pleine (audio arrêté) : `prepareToPlay` recopie la
+  référence.

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(GRANDMOTHERZ VERSION 0.6.0 LANGUAGES C CXX)
+project(GRANDMOTHERZ VERSION 0.7.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -125,7 +125,8 @@ if(GMZ_BUILD_TESTS)
         Tests/EngineTests.cpp
         Tests/ModulationTests.cpp
         Tests/ReverbTests.cpp
-        Tests/ArpSeqTests.cpp)
+        Tests/ArpSeqTests.cpp
+    Tests/PatchBayTests.cpp)
     target_link_libraries(GmzTests PRIVATE gmz_core gmz_warnings Catch2::Catch2WithMain)
     catch_discover_tests(GmzTests)
 

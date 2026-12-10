@@ -41,10 +41,10 @@ void OutputStage::setVolume(float volume) noexcept
     volumePrimed = true;
 }
 
-OutputFrame OutputStage::processSample(float vcaVolts) noexcept
+OutputFrame OutputStage::processSample(float vcaVolts, float reverbInVolts) noexcept
 {
     OutputFrame f;
-    f.reverbOut = reverb.processSample(vcaVolts); // REVERB IN normalisé sur la sortie du VCA
+    f.reverbOut = reverb.processSample(reverbInVolts);
     const float mix = mixSmooth.process(mixTarget);
     const float mixed = vcaVolts * (1.0f - mix) + f.reverbOut * mix;
     f.eurorackOut = acCoupling.highpass(mixed);

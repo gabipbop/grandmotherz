@@ -28,7 +28,9 @@ public:
     void setVolume(float volume) noexcept;
     void shock() noexcept { reverb.shock(); }
 
-    OutputFrame processSample(float vcaVolts) noexcept;
+    // vcaVolts : sortie du VCA (le sec) ; reverbInVolts : REVERB IN (normalisé sur la sortie du VCA).
+    OutputFrame processSample(float vcaVolts, float reverbInVolts) noexcept;
+    OutputFrame processSample(float vcaVolts) noexcept { return processSample(vcaVolts, vcaVolts); }
 
 private:
     dsp::SpringReverb reverb;

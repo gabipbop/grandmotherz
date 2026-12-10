@@ -74,6 +74,11 @@ les profondeurs H15 (pitch ±2 octaves, loi quadratique), H16 (coupure ±5 octav
 | `arpCvThresholdVolts` | 2,5 V | entrées logiques | — (testé) |
 | `arpTapExitSeconds` / `arpTapMaxGapSeconds` | 1 s / 3 s | manuel (TAP) | — (testé) |
 | `arpClockInTimeoutSeconds` | 2 s | sécurité (CLOCK IN débranché) | — |
+| `gateOutVolts` | 8 V | manuel (GATE OUT) | — |
+| `triggerHighVolts` / `triggerLowVolts` | 1,2 V / 0,8 V | manuel (TRIGGER IN > 1,2 V) + hystérésis | — (testé) |
+| `envAmtInFullScaleVolts` | 8 V | H24 | +ENV → ENV AMT IN, knob au centre |
+| `vcaAmtInFullScaleVolts` | 8 V | manuel (maximum à +8 V), H23 | rendu `26_am_lfo_vca` |
+| `kbOutUnipolarOffsetVolts` | 5 V | réglage global KB OUT 0..+10 V, H22 | — |
 
 Valeurs vérifiées par les tests (`ctest`) : justesse 1 V/oct à ±3 cents de do1 à do7, auto-oscillation à ±10 cents
 de la coupure (110 Hz, 440 Hz, 1,76 kHz) et suivi 1:1 à ±10 cents par octave, perte de basses à 50 Hz égale à

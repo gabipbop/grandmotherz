@@ -129,3 +129,28 @@ Questions :
 7. **Horloge interne** : 1 pas par temps de RATE (150 = 150 pas par minute, H20). Ça te paraît logique, ou tu
    préfères que RATE soit un tempo en noires avec des doubles croches ?
 8. **Général** : un clic, une note collée ou un décalage ? Où (fichier et seconde) ?
+
+## Phase 7 — Patch bay (10/12/2026) : validée
+
+**Réponse de Gaby (10/12/2026)** : « ça sound very good ». Les questions sont considérées comme « ok » : H22, H23
+(trémolo jusqu'au silence) et H24 restent tels quels.
+
+Fichiers dans `renders/phase7/` (`build/debug/GmzRender --wav renders/phase7 7`) :
+
+| Fichier | Câbles | Ce qu'on entend |
+|---|---|---|
+| `22_filter_out_lin_fm.wav` | FILTER OUT → LIN FM IN | Feedback : OSC 2 modulé par le filtre, la coupure monte de 200 Hz à 3 kHz sur chaque note |
+| `23_sample_hold_cutoff.wav` | S/H OUT → CUTOFF IN | Coupure au hasard à 8 Hz, résonance haute, croches de basse (MOD à 0) |
+| `24_two_filters_series.wav` | FILTER OUT → HPF IN, HPF OUT → VCA IN | Ladder puis HIGH PASS en série : le HPF monte de 40 Hz à 2 kHz et redescend |
+| `25_acid_accent_cutoff.wav` | KB VEL OUT → CUTOFF IN | La séquence acid de la phase 6, accents par le vrai câble |
+| `26_am_lfo_vca.wav` | LFO WAVE OUT → VCA AMT IN | Trémolo à 3 Hz qui monte jusqu'à 220 Hz (AM, bandes latérales) |
+
+Questions :
+
+1. **FM par le filtre** (22) : le grognement puis le côté métallique te parlent-ils ? Trop sale, pas assez ?
+2. **S/H** (23) : identique à l'aperçu de la phase 4 (normal : même câble) ; rien à redire ?
+3. **Filtres en série** (24) : le passe-bande sonne-t-il comme un HPF 6 dB/oct derrière le ladder ?
+4. **Accents** (25) : comme en phase 6 ?
+5. **AM** (26) : le trémolo coupe à fond dans le creux (VCA AMT IN : 0 V ou négatif = silence, H23). Préfères-tu un
+   trémolo qui ne descend pas jusqu'au silence (il faudrait alors passer par l'ATTENUATOR) ?
+6. **Général** : un clic, un souffle ou une instabilité quelque part ? Où (fichier et seconde) ?

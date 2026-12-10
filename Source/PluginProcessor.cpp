@@ -12,15 +12,16 @@ GrandmotherzProcessor::GrandmotherzProcessor()
     namespace p = gmz::params;
     const auto get = [this](const char* id) { return state.getRawParameterValue(id); };
     raw = {
-        get(p::glide),    get(p::legatoGlide),  get(p::osc1Octave),   get(p::osc1Wave),   get(p::osc2Octave),
-        get(p::osc2Freq), get(p::osc2Wave),     get(p::oscSync),      get(p::fineTune),   get(p::mixOsc1),
-        get(p::mixOsc2),  get(p::mixNoise),     get(p::cutoff),       get(p::resonance),  get(p::kbdTrack),
-        get(p::envAmt),   get(p::attack),       get(p::decay),        get(p::sustain),    get(p::release),
-        get(p::vcaMode),  get(p::volume),       get(p::voiceMode),    get(p::polyVoices), get(p::lfoRate),
-        get(p::lfoWave),  get(p::lfoPitchAmt),  get(p::lfoCutoffAmt), get(p::lfoPwAmt),   get(p::pitchWheel),
-        get(p::modWheel), get(p::reverbMix),    get(p::reverbShock),  get(p::arpRate),    get(p::arpTriplet),
-        get(p::arpMode),  get(p::arpDirection), get(p::arpOctSeq),    get(p::arpPlay),    get(p::arpHold),
-        get(p::arpTap),   get(p::arpTie),       get(p::arpRest),      get(p::arpAccent)};
+        get(p::glide),     get(p::legatoGlide),  get(p::osc1Octave),   get(p::osc1Wave),   get(p::osc2Octave),
+        get(p::osc2Freq),  get(p::osc2Wave),     get(p::oscSync),      get(p::fineTune),   get(p::mixOsc1),
+        get(p::mixOsc2),   get(p::mixNoise),     get(p::cutoff),       get(p::resonance),  get(p::kbdTrack),
+        get(p::envAmt),    get(p::attack),       get(p::decay),        get(p::sustain),    get(p::release),
+        get(p::vcaMode),   get(p::volume),       get(p::voiceMode),    get(p::polyVoices), get(p::lfoRate),
+        get(p::lfoWave),   get(p::lfoPitchAmt),  get(p::lfoCutoffAmt), get(p::lfoPwAmt),   get(p::pitchWheel),
+        get(p::modWheel),  get(p::reverbMix),    get(p::reverbShock),  get(p::arpRate),    get(p::arpTriplet),
+        get(p::arpMode),   get(p::arpDirection), get(p::arpOctSeq),    get(p::arpPlay),    get(p::arpHold),
+        get(p::arpTap),    get(p::arpTie),       get(p::arpRest),      get(p::arpAccent),  get(p::hpfCutoff),
+        get(p::attenuator)};
     bridge.owner = this;
 }
 
@@ -57,6 +58,8 @@ gmz::EngineParams GrandmotherzProcessor::readParams() const noexcept
     e.lfoPitchAmt = f(raw.lfoPitchAmt);
     e.lfoCutoffAmt = f(raw.lfoCutoffAmt);
     e.lfoPwAmt = f(raw.lfoPwAmt);
+    e.hpfHz = f(raw.hpfCutoff);
+    e.attenuator = f(raw.attenuator);
     return e;
 }
 
@@ -147,33 +150,85 @@ void GrandmotherzProcessor::ArpBridge::arpEvent(const gmz::ArpEvent& e, int offs
         owner->engine.noteOff(e.note);
 }
 
-// KB VEL OUT : enveloppe d'accent pendant la lecture du séquenceur, sinon vélocité de la dernière note.
-void GrandmotherzProcessor::updateKbVelOut() noexcept
-{
-    if (engine.getCables().cutoffIn != gmz::CvSource::kbVelOut)
-        return;
-    const auto mode = static_cast<int>(std::lround(raw.arpMode->load(std::memory_order_relaxed)));
-    const bool sequencer = arpSeq.isRunning() && mode != 0;
-    engine.setKbVelOutVolts(sequencer ? arpSeq.accentLevel() * gmz::cal::arpAccentVolts
-                                      : engine.kbVelOutVolts(engine.allocator().lastTriggeredVoice()));
-}
-
 void GrandmotherzProcessor::renderTo(int at) noexcept
 {
     if (renderBuffer != nullptr && at > renderPos)
     {
-        engine.render(renderBuffer + renderPos * oversamplingFactor, (at - renderPos) * oversamplingFactor);
+        const auto offset = static_cast<std::size_t>(renderPos * oversamplingFactor);
+        engine.render(renderBuffer + offset, (at - renderPos) * oversamplingFactor, renderReverbIn + offset);
         renderPos = at;
     }
 }
 
+// --- Patch bay ---------------------------------------------------------------------------------------------
+void GrandmotherzProcessor::publishPatch()
+{
+    const auto scope = patchFifo.write(1);
+    if (scope.blockSize1 > 0)
+        patchQueue[static_cast<std::size_t>(scope.startIndex1)] = patchMirror;
+    // FIFO pleine (thread audio arrêté) : prepareToPlay recopiera patchMirror.
+}
+
+bool GrandmotherzProcessor::connect(gmz::Jack from, gmz::Jack to)
+{
+    const juce::ScopedLock lock(patchLock);
+    if (!patchMirror.connect(from, to))
+        return false;
+    publishPatch();
+    return true;
+}
+
+void GrandmotherzProcessor::disconnect(gmz::Jack from, gmz::Jack to)
+{
+    const juce::ScopedLock lock(patchLock);
+    patchMirror.disconnect(from, to);
+    publishPatch();
+}
+
+void GrandmotherzProcessor::unplug(gmz::In input)
+{
+    const juce::ScopedLock lock(patchLock);
+    patchMirror.unplug(input);
+    publishPatch();
+}
+
+void GrandmotherzProcessor::clearPatch()
+{
+    setPatch({});
+}
+
+void GrandmotherzProcessor::setPatch(const gmz::PatchBay& p)
+{
+    const juce::ScopedLock lock(patchLock);
+    patchMirror = p;
+    publishPatch();
+}
+
+gmz::PatchBay GrandmotherzProcessor::getPatch() const
+{
+    const juce::ScopedLock lock(patchLock);
+    return patchMirror;
+}
+
+// Thread audio : la dernière topologie publiée gagne.
+void GrandmotherzProcessor::drainPatch() noexcept
+{
+    const int ready = patchFifo.getNumReady();
+    if (ready == 0)
+        return;
+    const auto scope = patchFifo.read(ready);
+    const int last = scope.blockSize2 > 0 ? scope.startIndex2 + scope.blockSize2 - 1
+                                          : scope.startIndex1 + scope.blockSize1 - 1;
+    engine.setPatch(patchQueue[static_cast<std::size_t>(last)]);
+}
+
 void GrandmotherzProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
-    maxBlock = std::max(1, samplesPerBlock);
+    juce::ignoreUnused(samplesPerBlock);
     oversampling = std::make_unique<juce::dsp::Oversampling<float>>(
-        1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false);
-    oversampling->initProcessing(static_cast<size_t>(maxBlock));
-    mono.setSize(1, maxBlock);
+        2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false);
+    oversampling->initProcessing(static_cast<size_t>(chunkSize));
+    chunkBuffer.setSize(2, chunkSize);
 
     engine.prepare(sampleRate * oversamplingFactor);
     output.prepare(sampleRate);
@@ -186,6 +241,12 @@ void GrandmotherzProcessor::prepareToPlay(double sampleRate, int samplesPerBlock
     engine.setPitchWheel(lastPitchParam);
     engine.setModWheel(lastModParam);
     engine.setParams(readParams());
+    {
+        // Thread audio arrêté : la topologie de référence s'applique directement.
+        const juce::ScopedLock lock(patchLock);
+        patchFifo.reset();
+        engine.setPatch(patchMirror);
+    }
     arpSeq.prepare(sampleRate);
     bridge.base = 0;
     arpSeq.reset(bridge);
@@ -245,6 +306,7 @@ void GrandmotherzProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         buffer.clear();
         return;
     }
+    buffer.clear();
 
     engine.setParams(readParams());
     readWheels();
@@ -267,54 +329,65 @@ void GrandmotherzProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
     arpSeq.setHost(host);
     syncSequencesIn();
 
-    // Par tranches de maxBlock (au cas où l'hôte enverrait plus que prévu), MIDI à l'échantillon près.
-    for (int start = 0; start < total; start += maxBlock)
+    drainPatch();
+    readArp(); // paramètres et boutons de l'ARP / SEQ, au début du bloc
+    const auto mode = static_cast<gmz::ArpMode>(std::clamp(juce::roundToInt(raw.arpMode->load()), 0, 2));
+    const auto& patch = engine.patch();
+
+    // Par tranches de chunkSize échantillons au plus, coupées aux messages MIDI : MIDI à l'échantillon près,
+    // l'ARP / SEQ fait sonner ses notes à leur position, entrées et sorties de l'ARP / SEQ et de la chaîne
+    // de sortie échangées avec le moteur à chaque tranche.
+    auto it = midi.cbegin();
+    for (int pos = 0; pos < total;)
     {
-        const int len = std::min(maxBlock, total - start);
-        mono.clear();
-        juce::dsp::AudioBlock<float> base(mono.getArrayOfWritePointers(), 1, static_cast<size_t>(len));
-        auto up = oversampling->processSamplesUp(base);
-        float* os = up.getChannelPointer(0);
+        bridge.base = 0;
+        for (; it != midi.cend() && (*it).samplePosition <= pos; ++it)
+            handleMidi((*it).getMessage());
+        int len = std::min(chunkSize, total - pos);
+        if (it != midi.cend())
+            len = std::min(len, (*it).samplePosition - pos);
 
-        renderBuffer = os;
+        chunkBuffer.clear();
+        juce::dsp::AudioBlock<float> block(chunkBuffer.getArrayOfWritePointers(), 2,
+                                           static_cast<size_t>(len));
+        auto up = oversampling->processSamplesUp(block);
+        renderBuffer = up.getChannelPointer(0);
+        renderReverbIn = up.getChannelPointer(1);
         renderPos = 0;
-        if (start == 0)
-            readArp(); // paramètres et boutons de l'ARP / SEQ, au début du bloc
 
-        // L'ARP / SEQ avance jusqu'à chaque message MIDI ; ses notes font sonner le moteur à leur position.
-        // Par pas de 16 échantillons au plus, pour que KB VEL OUT (enveloppe d'accent) suive finement.
-        const auto advanceTo = [this](int at)
-        {
-            while (at > renderPos)
-            {
-                const int step = std::min(at - renderPos, 16);
-                bridge.base = renderPos;
-                arpSeq.advance(step, bridge);
-                updateKbVelOut();
-                renderTo(bridge.base + step);
-            }
-        };
-        for (auto it = midi.findNextSamplePosition(start); it != midi.cend(); ++it)
-        {
-            const auto meta = *it;
-            if (meta.samplePosition >= start + len)
-                break;
-            advanceTo(meta.samplePosition - start);
-            bridge.base = renderPos;
-            handleMidi(meta.getMessage());
-        }
-        advanceTo(len);
-        renderBuffer = nullptr;
+        // ARP / SEQ : entrées patchées, accent sur KB VEL OUT, CLOCK OUT.
+        gmz::ArpSeqCv cv;
+        cv.clockIn = engine.globalInputVolts(gmz::In::clock);
+        cv.onOff = engine.globalInputVolts(gmz::In::onOff);
+        cv.reset = engine.globalInputVolts(gmz::In::reset);
+        cv.clockInPatched = patch.isPatched(gmz::In::clock);
+        cv.onOffPatched = patch.isPatched(gmz::In::onOff);
+        arpSeq.setCv(cv);
+        arpSeq.advance(len, bridge); // ses notes font déjà sonner le moteur jusqu'à leur position
+        engine.setAccent(arpSeq.isRunning() && mode != gmz::ArpMode::arp,
+                         arpSeq.accentLevel() * gmz::cal::arpAccentVolts);
+        engine.setClockOutVolts(arpSeq.clockOutVolts());
+        renderTo(len);
+        renderBuffer = renderReverbIn = nullptr;
 
-        oversampling->processSamplesDown(base);
+        oversampling->processSamplesDown(block);
 
         // Chaîne de sortie à la fréquence de base : reverb, MIX, VOLUME.
-        float* m = mono.getWritePointer(0);
+        const float* dry = chunkBuffer.getReadPointer(0);
+        const float* rev = chunkBuffer.getReadPointer(1);
+        gmz::OutputFrame frame;
         for (int n = 0; n < len; ++n)
-            m[n] = output.processSample(m[n]).main;
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-            buffer.copyFrom(ch, start, mono, 0, 0, len);
+        {
+            frame = output.processSample(dry[n], rev[n]);
+            for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+                buffer.setSample(ch, pos + n, frame.main);
+        }
+        engine.setOutputStageVolts(frame.reverbOut, frame.eurorackOut);
+        pos += len;
     }
+    // Messages au-delà du bloc (hôte fautif) : appliqués quand même, pour ne pas laisser de note collée.
+    for (; it != midi.cend(); ++it)
+        handleMidi((*it).getMessage());
     syncSequencesOut();
 }
 
@@ -357,6 +430,83 @@ gmz::Sequence decodeSequence(const juce::String& text)
     }
     return seq;
 }
+
+// Câbles en texte : noms stables des jacks (PatchBay.h).
+juce::String jackName(gmz::Jack j)
+{
+    const auto name = [&]
+    {
+        switch (j.kind)
+        {
+        case gmz::Jack::Kind::output:
+            return gmz::outputNames[j.index];
+        case gmz::Jack::Kind::input:
+            return gmz::inputNames[j.index];
+        case gmz::Jack::Kind::mult:
+            return gmz::multNames[j.index];
+        }
+        return std::string_view{};
+    }();
+    return juce::String(name.data(), name.size());
+}
+
+std::optional<gmz::Jack> jackFromName(const juce::String& text)
+{
+    const auto find = [&text](const auto& names) -> int
+    {
+        for (std::size_t i = 0; i < names.size(); ++i)
+            if (text == juce::String(names[i].data(), names[i].size()))
+                return static_cast<int>(i);
+        return -1;
+    };
+    if (const int i = find(gmz::outputNames); i >= 0)
+        return gmz::Jack{gmz::Jack::Kind::output, static_cast<std::uint8_t>(i)};
+    if (const int i = find(gmz::inputNames); i >= 0)
+        return gmz::Jack{gmz::Jack::Kind::input, static_cast<std::uint8_t>(i)};
+    if (const int i = find(gmz::multNames); i >= 0)
+        return gmz::Jack::mult(i);
+    return std::nullopt;
+}
+
+juce::ValueTree encodePatch(const gmz::PatchBay& bay)
+{
+    juce::ValueTree cables("CABLES");
+    const auto add = [&cables](gmz::Jack from, gmz::Jack to)
+    {
+        juce::ValueTree c("CABLE");
+        c.setProperty("from", jackName(from), nullptr);
+        c.setProperty("to", jackName(to), nullptr);
+        cables.appendChild(c, nullptr);
+    };
+    for (int m = 0; m < gmz::numMults; ++m)
+        for (int o = 0; o < gmz::numOutputs; ++o)
+            if ((bay.multInputs(m) >> o) & 1u)
+                add(gmz::Jack::of(static_cast<gmz::Out>(o)), gmz::Jack::mult(m));
+    for (int i = 0; i < gmz::numInputs; ++i)
+    {
+        const auto in = static_cast<gmz::In>(i);
+        const auto src = bay.source(in);
+        if (src == gmz::PatchBay::none)
+            continue;
+        add(src < gmz::PatchBay::firstMult ? gmz::Jack::of(static_cast<gmz::Out>(src))
+                                           : gmz::Jack::mult(src - gmz::PatchBay::firstMult),
+            gmz::Jack::of(in));
+    }
+    return cables;
+}
+
+gmz::PatchBay decodePatch(const juce::ValueTree& cables)
+{
+    gmz::PatchBay bay;
+    for (const auto& c : cables)
+    {
+        const auto from = jackFromName(c.getProperty("from").toString());
+        const auto to = jackFromName(c.getProperty("to").toString());
+        if (from && to)
+            bay.connect(*from, *to); // un câble impossible (preset abîmé) est ignoré
+    }
+    return bay;
+}
 } // namespace
 
 void GrandmotherzProcessor::getStateInformation(juce::MemoryBlock& destData)
@@ -372,6 +522,8 @@ void GrandmotherzProcessor::getStateInformation(juce::MemoryBlock& destData)
     }
     tree.removeChild(tree.getChildWithName("SEQUENCES"), nullptr);
     tree.appendChild(seqs, nullptr);
+    tree.removeChild(tree.getChildWithName("CABLES"), nullptr);
+    tree.appendChild(encodePatch(getPatch()), nullptr);
     if (auto xml = tree.createXml())
         copyXmlToBinary(*xml, destData);
 }
@@ -392,6 +544,10 @@ void GrandmotherzProcessor::setStateInformation(const void* data, int sizeInByte
         sequencesToLoad.store(true, std::memory_order_release);
         tree.removeChild(seqs, nullptr);
     }
+    // Pas de câbles dans un ancien state : patch vide (le son par défaut, normalisations seules).
+    const auto cables = tree.getChildWithName("CABLES");
+    setPatch(cables.isValid() ? decodePatch(cables) : gmz::PatchBay{});
+    tree.removeChild(cables, nullptr);
     state.replaceState(tree);
 }
 

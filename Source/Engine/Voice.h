@@ -5,6 +5,7 @@
 #include "DSP/Ladder.h"
 #include "DSP/Utilities.h"
 #include "DSP/Vco.h"
+#include "Patch/PatchBay.h"
 
 #include <cstdint>
 
@@ -48,14 +49,11 @@ struct VoiceFrame
     float envAmtOctaves = 0.0f;
     VcaMode vcaMode = VcaMode::env;
     // MODULATION (LFO × profondeur × molette MOD) et molette PITCH, communes à toutes les voix.
-    float lfoPitchOctaves = 0.0f; // OSC 1 et OSC 2
-    float lfoCutoffVolts = 0.0f;  // 1 V/oct
-    float lfoPulseWidth = 0.0f;   // écart de rapport cyclique (carré et impulsion)
-    float bendOctaves = 0.0f;     // OSC 1 et OSC 2 (et KB OUT, comme le clavier)
-    // Entrées de patch (phase 7) : 0 V sans câble.
-    float linFmVolts = 0.0f;
-    float pwmVolts = 0.0f;
-    float cutoffInVolts = 0.0f;
+    float lfoPitchOctaves = 0.0f;  // OSC 1 et OSC 2
+    float lfoCutoffVolts = 0.0f;   // 1 V/oct
+    float lfoPulseWidth = 0.0f;    // écart de rapport cyclique (carré et impulsion)
+    float bendOctaves = 0.0f;      // OSC 1 et OSC 2 (et KB OUT, comme le clavier)
+    float kbOutOffsetVolts = 0.0f; // KB OUT : 0 (−5..+5 V) ou +5 V (0..+10 V)
 };
 
 class Voice
@@ -74,7 +72,16 @@ public:
                     const VoiceSettings& s) noexcept; // legato sans redéclenchement
     void release() noexcept;
 
-    float processSample(const VoiceFrame& f, const VoiceSettings& s) noexcept;
+    // Un échantillon de la voix. Les entrées de patch sont lues dans `in` (normalisations si rien n'est
+    // patché) ; les sorties par voix (GATE, KB, OSC, MIXER, FILTER, ±ENV) sont écrites dans `out`, KB VEL
+    // y est déjà écrit par le moteur. Une entrée qui lit une sortie calculée plus loin dans la voix voit la
+    // valeur de l'échantillon précédent (feedback à un échantillon).
+    float processSample(const VoiceFrame& f, const VoiceSettings& s, const JackReader& in,
+                        OutVolts& out) noexcept;
+    float processSample(const VoiceFrame& f, const VoiceSettings& s) noexcept; // sans câble
+
+    // TRIGGER IN patché : l'ADSR suit le câble et non plus le GATE du clavier.
+    void setExternalTrigger(bool on) noexcept;
 
     bool isSounding(VcaMode mode) const noexcept;
     bool isGateOn() const noexcept { return gate; }
@@ -118,6 +125,8 @@ private:
     dsp::Adsr kbEnv; // VCA en mode KB RLS : attaque instantanée, release de l'ADSR
     int note = -1;
     bool gate = false;
+    bool externalTrigger = false;
+    GateDetector trigger;
     int gapSamples = 0;
     float varianceSemitones = 0.0f;
     float velocity = 0.0f;

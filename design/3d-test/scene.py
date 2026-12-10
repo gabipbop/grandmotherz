@@ -16,6 +16,7 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 PREVIEW = "--preview" in sys.argv
 LAYOUT = "knobs" if "--knobs" in sys.argv else "full"
+TILT = math.radians(0 if "--flat" in sys.argv else 14)  # légère plongée pour voir le volume
 
 # ---------------------------------------------------------------- scène vide
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -309,63 +310,49 @@ SILK = 0.0035  # hauteur des petits libellés (m)
 
 
 def spun_alu():
-    """Capuchon alu tourné : le brossage concentrique donne un reflet en « nœud
-    papillon » orienté vers la lumière principale (haut gauche). On le simule par
-    une modulation angulaire de la couleur du métal, fixe par rapport à la lumière."""
-    mat = principled("alu_tourne", (0.8, 0.8, 0.79), metallic=1.0, rough=0.3, aniso=0.6)
+    """Capuchon alu tourné très brillant (style des plugins Moog) : reflet en cône,
+    clair vers la lumière principale (haut gauche), sombre à l'opposé, avec de
+    fines stries radiales. Simulé par une modulation angulaire de la couleur du métal."""
+    mat = principled("alu_tourne", (0.8, 0.8, 0.79), metallic=1.0, rough=0.16, aniso=0.8)
     nt = mat.node_tree
     n, L = nt.nodes, nt.links.new
     bsdf = n["Principled BSDF"]
+
+    def op(kind, a=None, b=None, v=None):
+        m = n.new("ShaderNodeMath"); m.operation = kind
+        if a is not None: L(a, m.inputs[0])
+        if b is not None: L(b, m.inputs[1])
+        if v is not None: m.inputs[1].default_value = v
+        return m.outputs[0]
+
     sep = n.new("ShaderNodeSeparateXYZ")
     L(n.new("ShaderNodeTexCoord").outputs["Object"], sep.inputs[0])
-    ang = n.new("ShaderNodeMath"); ang.operation = "ARCTAN2"
-    L(sep.outputs["Y"], ang.inputs[0]); L(sep.outputs["X"], ang.inputs[1])
-    off = n.new("ShaderNodeMath"); off.operation = "SUBTRACT"
-    off.inputs[1].default_value = math.radians(135)
-    L(ang.outputs[0], off.inputs[0])
-    dbl = n.new("ShaderNodeMath"); dbl.operation = "MULTIPLY"; dbl.inputs[1].default_value = 2.0
-    L(off.outputs[0], dbl.inputs[0])
-    cos = n.new("ShaderNodeMath"); cos.operation = "COSINE"
-    L(dbl.outputs[0], cos.inputs[0])
+    ang = op("ARCTAN2", sep.outputs["Y"], sep.outputs["X"])
+    main = op("COSINE", op("SUBTRACT", ang, v=math.radians(125)))       # un seul lobe clair
+    second = op("COSINE", op("MULTIPLY", op("SUBTRACT", ang, v=math.radians(125)), v=2.0))
+    mix = op("ADD", op("MULTIPLY", main, v=0.75), op("MULTIPLY", second, v=0.25))
+    comb = n.new("ShaderNodeCombineXYZ")
+    L(op("MULTIPLY", ang, v=6.0), comb.inputs["X"])
+    streak = n.new("ShaderNodeTexNoise")
+    streak.inputs["Scale"].default_value = 18.0
+    streak.inputs["Detail"].default_value = 6.0
+    L(comb.outputs[0], streak.inputs["Vector"])
+    fac = op("ADD", op("MULTIPLY", mix, v=0.5), op("MULTIPLY", streak.outputs["Fac"], v=0.25))
     ramp = n.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.15
-    ramp.color_ramp.elements[0].color = (0.06, 0.06, 0.06, 1)
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (0.03, 0.03, 0.03, 1)
     ramp.color_ramp.elements[1].position = 0.85
     ramp.color_ramp.elements[1].color = (0.9, 0.9, 0.89, 1)
-    L(cos.outputs[0], ramp.inputs["Fac"])
+    L(op("ADD", fac, v=0.02), ramp.inputs["Fac"])
     L(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    # léger éclat propre : le reflet reste lisible quel que soit l'angle de caméra
+    if "Emission Color" in bsdf.inputs:
+        L(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 0.32
+    if "Tangent" in bsdf.inputs:
+        tang = n.new("ShaderNodeTangent"); tang.direction_type = "RADIAL"; tang.axis = "Z"
+        L(tang.outputs["Tangent"], bsdf.inputs["Tangent"])
     return mat
-
-
-def fluted_body(name, R, h, flutes, x, y, z0, mat, taper=0.96):
-    """Corps cannelé : cylindre à gorges concaves, légèrement conique."""
-    me = bpy.data.meshes.new(name)
-    bm = bmesh.new()
-    seg = flutes * 8
-    rings = []
-    for z in (0.0, h * 0.5, h):
-        s = 1.0 + (taper - 1.0) * z / h
-        ring = []
-        for i in range(seg):
-            a = 2 * math.pi * i / seg
-            g = (0.5 + 0.5 * math.cos(flutes * a)) ** 4
-            r = R * s * (1.0 - 0.07 * g)
-            ring.append(bm.verts.new((r * math.cos(a), r * math.sin(a), z)))
-        rings.append(ring)
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
-    for lo, hi in zip(rings, rings[1:]):
-        for i in range(seg):
-            j = (i + 1) % seg
-            bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
-    bm.to_mesh(me)
-    bm.free()
-    obj = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(obj)
-    obj.location = (x, y, z0)
-    bevel(obj, R * 0.05, segs=3, angle=0.9)
-    smooth(obj, angle=0.9)
-    return link(obj, mat)
 
 
 def scale_marks(name, x, y, R, ticks, sweep, labels=None, label_r=None, size=SILK):
@@ -397,28 +384,79 @@ def bipolar_arc(name, x, y, R):
         text(sign, x + lx, y + ly, SILK * 1.2, M["silk"])
 
 
+def loft(name, outline, rings, x, y, z0, mat, rot_deg=0.0, bev=0.0):
+    """Extrude un contour 2D (liste de points) le long de `rings` = [(z, échelle), ...]."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    vr = [[bm.verts.new((px * s, py * s, z)) for px, py in outline] for z, s in rings]
+    bm.faces.new(list(reversed(vr[0])))
+    bm.faces.new(vr[-1])
+    n = len(outline)
+    for lo, hi in zip(vr, vr[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    obj.location = (x, y, z0)
+    obj.rotation_euler.z = -math.radians(rot_deg)
+    if bev:
+        bevel(obj, bev, segs=3, angle=0.7)
+    smooth(obj, angle=0.7)
+    return link(obj, mat)
+
+
+def lobed_outline(R, lobes=8, seg=256):
+    """Section des potards Moog : 7 lobes arrondis, creux peu profonds.
+    Le premier lobe pointe vers +Y (direction de l'index)."""
+    pts = []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        g = (0.5 + 0.5 * math.cos(lobes * a)) ** 1.2
+        r = R * (0.93 + 0.07 * g)
+        pts.append((r * math.sin(a), r * math.cos(a)))
+    return pts
+
+
+def hull(points):
+    pts = sorted(set(points))
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
 def knob(name, x, y, R, pointer_deg, ticks=11, labels=None, label=None, sweep=150,
          label_size=SILK, bipolar=False):
-    """Potard façon Moog : jupe noire plate avec repère blanc, corps cannelé noir,
-    gros capuchon en alu tourné sur le dessus."""
-    skirt_h = R * 0.2
-    bpy.ops.mesh.primitive_cone_add(vertices=128, radius1=R * 1.38, radius2=R * 1.3,
-                                    depth=skirt_h, location=(x, y, skirt_h / 2))
-    skirt = bpy.context.object
-    skirt.name = f"{name}_jupe"
-    bevel(skirt, R * 0.04, segs=3, angle=0.5)
-    smooth(skirt)
-    link(skirt, M["plastic"])
-    body_h = R * 0.75
-    fluted_body(f"{name}_corps", R, body_h, 24 if R >= 0.01 else 20, x, y, skirt_h,
-                M["grip"])
-    top_z = skirt_h + body_h
-    cap = cylinder(f"{name}_capuchon", R * 0.84, 0.0006, top_z - 0.0002, x, y,
-                   M["spun"], verts=128, bev=0.00015)
-    # repère blanc sur le bord de la jupe
-    sx, sy = polar(R * 1.18, pointer_deg)
-    box(f"{name}_repere", R * 0.09, R * 0.24, 0.0003, x + sx, y + sy, skirt_h + 0.00005,
-        M["index"], rot=-math.radians(pointer_deg))
+    """Potard façon Moog (référence : capture du plugin Mariana fournie par Gaby) :
+    corps noir à 8 lobes discrets, jupe large évasée, gros capuchon alu tourné très
+    brillant, deux points blancs d'index (bord du dessus et jupe)."""
+    h = R * 1.3
+    rings = [(0.0, 1.46), (R * 0.05, 1.46), (R * 0.1, 1.4), (R * 0.28, 1.05),
+             (R * 0.36, 1.0), (h, 0.95)]
+    loft(f"{name}_corps", lobed_outline(R), rings, x, y, 0, M["grip"],
+         rot_deg=pointer_deg, bev=R * 0.05)
+    cylinder(f"{name}_capuchon", R * 0.76, 0.0008, h - 0.0003, x, y, M["spun"],
+             verts=128, bev=0.0002)
+    # point blanc sur la jupe, au bout du lobe d'index
+    for rr, zz, size in ((R * 0.86, h, R * 0.065), (R * 1.36, R * 0.07, R * 0.075)):
+        dx, dy = polar(rr, pointer_deg)  # deux points blancs : bord du dessus + jupe
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=size,
+                                             location=(x + dx, y + dy, zz))
+        dot = bpy.context.object
+        dot.scale.z = 0.5
+        smooth(dot)
+        link(dot, M["index"])
     scale_marks(name, x, y, R, ticks, sweep, labels, size=label_size)
     if bipolar:
         bipolar_arc(name, x, y, R)
@@ -426,20 +464,28 @@ def knob(name, x, y, R, pointer_deg, ticks=11, labels=None, label=None, sweep=15
         text(label, x, y - R * 2.05 - 0.001, label_size, M["silk"])
 
 
-def selector(name, x, y, pointer_deg, marks, label, r=0.0085):
-    """Sélecteur rotatif : petit bouton noir cannelé à barre-index blanche."""
-    h = r * 1.3
-    fluted_body(f"{name}_corps", r, h, 16, x, y, 0, M["grip"])
-    ix, iy = polar(r * 0.55, pointer_deg)
-    box(f"{name}_index", r * 0.28, r * 1.5, 0.0012, x + ix, y + iy, h + 0.0004,
+def selector(name, x, y, pointer_deg, marks, label, r=0.0068):
+    """Sélecteur à bec (« chicken head ») : corps noir en goutte, trait blanc sur
+    le bec, capuchon alu sur la partie ronde."""
+    tip = r * 2.1
+    circle = [(r * math.cos(2 * math.pi * i / 96), r * math.sin(2 * math.pi * i / 96))
+              for i in range(96)]
+    outline = hull(circle + [(0.0, tip)])
+    h = r * 1.35
+    loft(f"{name}_corps", outline, [(0.0, 1.12), (r * 0.1, 1.12), (r * 0.22, 1.0), (h, 0.94)],
+         x, y, 0, M["grip"], rot_deg=pointer_deg, bev=r * 0.08)
+    ix, iy = polar(r * 1.35, pointer_deg)
+    box(f"{name}_trait", r * 0.16, r * 1.3, 0.0003, x + ix, y + iy, h + 0.0001,
         M["index"], rot=-math.radians(pointer_deg))
+    cylinder(f"{name}_capuchon", r * 0.72, 0.0006, h - 0.0002, x, y, M["spun"],
+             verts=96, bev=0.00015)
     for i, (deg, lab) in enumerate(marks):
-        tx, ty = polar(r * 1.75, deg)
-        box(f"{name}_m{i}", r * 0.12, r * 0.45, 0.00008, x + tx, y + ty, 0.00004,
+        tx, ty = polar(tip * 1.12, deg)
+        box(f"{name}_m{i}", r * 0.1, r * 0.4, 0.00008, x + tx, y + ty, 0.00004,
             M["silk"], rot=-math.radians(deg))
-        lx, ly = polar(r * 2.6, deg)
+        lx, ly = polar(tip * 1.12 + r * 0.75, deg)
         text(lab, x + lx, y + ly, SILK * 0.85, M["silk"])
-    text(label, x, y - r * 2.4, SILK if r < 0.008 else r * 0.5, M["silk"])
+    text(label, x, y - r * 2.3, SILK, M["silk"])
 
 
 def hex_nut(name, x, y, r, h, mat):
@@ -566,7 +612,7 @@ WAVES = ["TRI", "SAW", "SQR", "PLS"]
 
 
 def build_full():
-    panel_box(0.835, 0.305, *P(517.5, 222.5))
+    panel_box(0.90, 0.36, *P(517.5, 222.5))
     for m in (("ARP/SEQ", 118, 188, 85, 322), ("MODULATION", 191, 318, 85, 322),
               ("OSCILLATORS", 322, 450, 85, 322), ("MIXER", 453, 520, 85, 322),
               ("UTILITIES", 523, 590, 85, 322), ("FILTER", 594, 720, 85, 322),
@@ -782,7 +828,9 @@ cam_data.sensor_width = 36
 cam_data.sensor_fit = "HORIZONTAL"
 cam = bpy.data.objects.new("cam", cam_data)
 bpy.context.collection.objects.link(cam)
-cam.location = (cam_x, cam_y, frame_w * 85 / 36 + 0.005)
+dist = frame_w * 85 / 36 * 1.04 + 0.005
+cam.location = (cam_x, cam_y - dist * math.sin(TILT), dist * math.cos(TILT))
+cam.rotation_euler = (TILT, 0, 0)
 scene.camera = cam
 
 # ---------------------------------------------------------------- rendu
