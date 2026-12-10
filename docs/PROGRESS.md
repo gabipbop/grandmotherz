@@ -32,7 +32,7 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
   échantillon et par voix).
 - Phase 4 : LFO, S/H, molettes, pitch bend, KB VEL.
 
-## Phase 4 — Modulation : en cours (branche `phase-4-modulation`)
+## Phase 4 — Modulation : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.4.0`
 
 ### Plan
 - `gmz_core` : `DSP/Lfo.h` (RATE 0,07 Hz–1,3 kHz exponentiel + RATE IN 1 V/oct, sinus / scie descendante / rampe
@@ -59,6 +59,6 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
   `docs/LISTENING_CHECKLIST.md`.
 
 ### À faire
-- Checkpoint d'écoute de Gaby, calage de H15–H17, merge dans `main`, tag `v0.4.0`.
+- ~~Checkpoint d'écoute~~ : validé tel quel (H15–H17 comprises).
 - SHIFT + RATE (réglage fin) et LED de rythme : dans l'UI (phase 7). RATE IN, SYNC IN, WAVE OUT, S/H OUT, KB VEL OUT :
   câblables avec la patch bay (phase 7). Plage du pitch bend et plage de KB VEL OUT : menu des réglages (phase 8).

@@ -1,7 +1,7 @@
 # Changelog
 
-## [Non publié]
-### Phase 4 — Modulation (branche `phase-4-modulation`)
+## [0.4.0] — 10/12/2026
+### Phase 4 — Modulation (validée à l'écoute par Gaby)
 - LFO 0,07 Hz–1,3 kHz (sinus, scie descendante, rampe montante, carré), anti-repliement PolyBLEP, reset par SYNC IN,
   RATE IN en 1 V/oct ; S/H échantillonné à chaque début de cycle. Un seul LFO, aussi en POLY.
 - PITCH / CUTOFF / PULSE WIDTH AMT multipliés par la molette MOD (CC1, 14 bits avec CC33).

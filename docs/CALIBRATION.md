@@ -37,6 +37,9 @@ l'oreille** en l'état ; elles restent à confronter au hardware en phase 9.
 | `multiTrigFastSeconds` / `Slow` | 4 ms / 20 ms | §3.1 | — |
 | `hpfMinHz` / `hpfMaxHz` | 20 Hz / 5 kHz | H10 | course du HIGH PASS |
 | `attenuatorNormalVolts` | +8 V | manuel (entrée normalisée) | — |
+**Checkpoint de la phase 4 (10/12/2026)** : rendus `renders/phase4/` validés par Gaby (« très bien »), y compris
+les profondeurs H15 (pitch ±2 octaves, loi quadratique), H16 (coupure ±5 octaves) et H17 (PWM ±45 %).
+
 | `lfoRateMinHz` / `lfoRateMaxHz` | 0,07 Hz / 1,3 kHz | manuel | — (testé) |
 | `lfoPeakVolts` | 5 V | manuel (WAVE OUT 10 V c. à c., S/H ±5 V) | — |
 | `lfoSyncThresholdVolts` | 1 V (réarmement sous 0,5 V) | §10 | — |

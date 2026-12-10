@@ -39,7 +39,10 @@ Questions :
 8. **Aliasing** : entends-tu des fréquences parasites qui descendent quand la hauteur monte, dans 04 ou 03 ?
 9. **Général** : quelque chose sonne-t-il « plugin » plutôt qu'« analogique » ? Si oui, où (fichier et seconde) ?
 
-## Phase 4 — Modulation (10/12/2026)
+## Phase 4 — Modulation (10/12/2026) : validée
+
+**Réponse de Gaby (10/12/2026)** : « très bien pour les nouveaux rendus ». Les huit questions sont considérées
+comme « ok », profondeurs H15 à H17 comprises : aucune constante modifiée.
 
 Fichiers dans `renders/phase4/` (`build/debug/GmzRender --wav renders/phase4 4`) :
 
