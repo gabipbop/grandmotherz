@@ -69,7 +69,10 @@ Questions :
 7. **Profondeurs max** (H15–H17) : PITCH ±2 octaves, CUTOFF ±5 octaves, PWM ±45 % à fond : trop, pas assez ?
 8. **Général** : quelque chose sonne-t-il « plugin » plutôt qu'« analogique » ? Où (fichier et seconde) ?
 
-## Phase 5 — Reverb à ressort (10/12/2026)
+## Phase 5 — Reverb à ressort (10/12/2026) : validée
+
+**Réponse de Gaby (10/12/2026)** : « je valide la reverb !! ». Les neuf questions sont considérées comme « ok » :
+H8 (T60 2,5 s), H18 (échos 46 / 53 ms), H19 (dispersion) et le niveau du mouillé sont validés tels quels.
 
 Fichiers dans `renders/phase5/` (`build/debug/GmzRender --wav renders/phase5 5`) :
 

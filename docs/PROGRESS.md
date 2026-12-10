@@ -63,7 +63,7 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 - SHIFT + RATE (réglage fin) et LED de rythme : dans l'UI (phase 7). RATE IN, SYNC IN, WAVE OUT, S/H OUT, KB VEL OUT :
   câblables avec la patch bay (phase 7). Plage du pitch bend et plage de KB VEL OUT : menu des réglages (phase 8).
 
-## Phase 5 — Spring reverb : en cours (branche `phase-5-reverb`)
+## Phase 5 — Spring reverb : validée par Gaby le 10/12/2026 (checkpoint d'écoute), mergée dans `main`, tag `v0.5.0`
 
 ### Plan
 - `gmz_core` : `DSP/SpringReverb` (cuve à 2 ressorts d'après Välimäki, Parker et Abel 2010 : pré-filtre
@@ -90,5 +90,12 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 - Rendus `renders/phase5/*.wav` (5 fichiers), questions dans `docs/LISTENING_CHECKLIST.md`.
 
 ### À faire
-- Checkpoint d'écoute de Gaby, calage de H8, H18, H19, merge dans `main`, tag `v0.5.0`.
+- ~~Checkpoint d'écoute~~ : validé tel quel (H8, H18, H19, niveau du mouillé).
 - Patch bay (phase 7) : REVERB IN, REVERB OUT, EURORACK OUT, entrée trigger du choc.
+
+## Note pour la phase 7 (UI) — souhaits de Gaby, 10/12/2026
+- Rendu **3D réaliste façon Synth Palace** : scène Blender scriptée, filmstrips de knobs, couches @1x / @2x.
+- **Grosse texture acier / métal** pour le panneau.
+- **Même disposition que les modules du vrai synthé** : chaque knob, sélecteur et jack à sa place exacte d'après
+  `docs/reference/panel_black.png`.
+- Priorité actuelle : le son d'abord ; l'UI vient en phase 7.

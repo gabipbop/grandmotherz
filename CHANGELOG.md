@@ -1,7 +1,7 @@
 # Changelog
 
-## [Non publié]
-### Phase 5 — Reverb à ressort (branche `phase-5-reverb`)
+## [0.5.0] — 10/12/2026
+### Phase 5 — Reverb à ressort (validée à l'écoute par Gaby)
 - Cuve à 2 ressorts (modèle paramétrique de Välimäki, Parker et Abel) : transducteur 100 Hz–5 kHz, driver saturé,
   chirps graves (100 allpass étirés) et aigus, échos à 46 et 53 ms, absorption, modulation infime, T60 2,5 s.
 - Chaîne de sortie à la fréquence de base : REVERB IN (sortie du VCA) → reverb → MIX → EURORACK OUT → VOLUME.

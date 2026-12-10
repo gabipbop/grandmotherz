@@ -49,6 +49,9 @@ les profondeurs H15 (pitch ±2 octaves, loi quadratique), H16 (coupure ±5 octav
 | `pitchBendDefaultSemitones` | 2 demi-tons (0–12) | réglage global v1.1.3 | — (testé) |
 | `wheelSmoothingSeconds` | 2 ms | sécurité (pas MIDI) | molette PITCH lente : pas de marches audibles |
 | `kbVelRangeVolts` | 10 V (−5..+5 ou 0..+10) | manuel | — |
+**Checkpoint de la phase 5 (10/12/2026)** : reverb validée par Gaby (« je valide la reverb !! ») : H8, H18, H19 et
+`springWetGain` restent tels quels.
+
 | `springT60Seconds` | 2,5 s | H8 | enregistrement de la cuve sur un clic, courbe de Schroeder (testé : 2,49 s) |
 | `springDelaySecondsA` / `B` | 46 / 53 ms | H18 | écart entre les échos sur un clic |
 | `springTransitionHz` | 4,3 kHz | H19 | spectrogramme d'un clic : fin des chirps graves |
