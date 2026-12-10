@@ -1,7 +1,7 @@
 // GmzRender : outils hors temps réel.
-//   GmzRender --ui <dossier>    capture PNG du panneau (taille de base et ×2) pour comparer à la photo de
-//   référence GmzRender --wav <dossier>   rendus WAV 48 kHz / 24 bits des scénarios d'écoute
-//   (docs/LISTENING_CHECKLIST.md)
+//   GmzRender --ui <dossier>             capture PNG du panneau (taille de base et ×2)
+//   GmzRender --wav <dossier> [phase]    rendus WAV 48 kHz / 24 bits des scénarios d'écoute d'une phase
+//                                        (toutes si absente ; docs/LISTENING_CHECKLIST.md)
 // Les rendus passent par le processor complet (paramètres APVTS, MIDI à l'échantillon, suréchantillonnage
 // ×4).
 #include "Parameters.h"
@@ -27,6 +27,7 @@ struct Note
 
 struct Scenario
 {
+    int phase;
     const char* name;
     const char* description;
     double seconds;
@@ -34,6 +35,7 @@ struct Scenario
     std::vector<Note> notes;
     std::function<void(double, std::map<std::string, float>&)>
         automation; // valeurs qui bougent dans le temps
+    gmz::Cables cables{};
 };
 
 void setParam(GrandmotherzProcessor& p, const std::string& id, float value)
@@ -54,7 +56,8 @@ std::vector<Scenario> scenarios()
 {
     std::vector<Scenario> s;
 
-    s.push_back({"01_init",
+    s.push_back({3,
+                 "01_init",
                  "Patch init, sans câble : quatre notes graves puis médium.",
                  6.0,
                  {},
@@ -62,7 +65,8 @@ std::vector<Scenario> scenarios()
                  nullptr});
 
     s.push_back(
-        {"02_resonance_sweep",
+        {3,
+         "02_resonance_sweep",
          "Do grave tenu, deux scies, RESONANCE de 0 à 100 % en 10 s : les basses s'amincissent puis le "
          "filtre auto-oscille (KBD TRACK 1:1).",
          12.0,
@@ -77,7 +81,8 @@ std::vector<Scenario> scenarios()
          {{0.0, 11.0, 36}},
          [](double t, auto& p) { p["resonance"] = lerp(t, 0.5, 10.5, 0.0f, 1.0f); }});
 
-    s.push_back({"03_mixer_drive",
+    s.push_back({3,
+                 "03_mixer_drive",
                  "La grave tenu, scie + carré 16′, niveaux du mixeur de 0,2 à 1 en 8 s : propre, puis grogne "
                  "dès 13 h, puis overdrive en butée.",
                  10.0,
@@ -96,7 +101,8 @@ std::vector<Scenario> scenarios()
                      p["mix_osc2"] = lerp(t, 0.5, 8.5, 0.2f, 1.0f);
                  }});
 
-    s.push_back({"04_sync_sweep",
+    s.push_back({3,
+                 "04_sync_sweep",
                  "SYNC allumé, OSC 2 en scie seul, FREQUENCY de −1 à +1 en 8 s (0 → +24 demi-tons au-dessus "
                  "d'OSC 1) : balayage d'harmoniques typique du sync dur.",
                  10.0,
@@ -131,7 +137,8 @@ std::vector<Scenario> scenarios()
                 dub.push_back({on, on + bar[i].length * step, bar[i].note});
             }
     s.push_back(
-        {"05_dub_bass",
+        {3,
+         "05_dub_bass",
          "Basse dub techno à 120 BPM : deux scies 16′ légèrement désaccordées, filtre bas et résonant, "
          "decay court, glide seulement sur les notes liées (Legato Glide).",
          8.5,
@@ -155,7 +162,8 @@ std::vector<Scenario> scenarios()
          nullptr});
 
     s.push_back(
-        {"06_poly_chord",
+        {3,
+         "06_poly_chord",
          "Mode POLY (6 voix) : accord de do mineur 9 puis la♭ maj7, attaques et releases lentes, drift "
          "indépendant par voix.",
          12.0,
@@ -182,14 +190,162 @@ std::vector<Scenario> scenarios()
           {5.0, 9.0, 51},
           {5.0, 9.0, 55}},
          nullptr});
+
+    // --- Phase 4 : modulation -------------------------------------------------------------------------
+    s.push_back({4,
+                 "07_vibrato_wheel",
+                 "Lead 8′ (scie + carré), LFO sinus à 5,5 Hz, PITCH AMT 0,25 : la molette MOD monte de 0 à 1 "
+                 "en 4 s puis redescend, et un pitch bend de +2 demi-tons à 6 s.",
+                 10.0,
+                 {{"osc1_octave", 2},
+                  {"osc1_wave", 1},
+                  {"osc2_octave", 1},
+                  {"osc2_wave", 2},
+                  {"osc2_freq", 0.01f},
+                  {"cutoff", 2200.0f},
+                  {"resonance", 0.25f},
+                  {"env_amt", 0.2f},
+                  {"attack", 0.02f},
+                  {"sustain", 0.8f},
+                  {"release", 0.4f},
+                  {"lfo_rate", 5.5f},
+                  {"lfo_wave", 0},
+                  {"lfo_pitch_amt", 0.25f},
+                  {"lfo_cutoff_amt", 0.0f}},
+                 {{0.0, 9.3, 64}},
+                 [](double t, auto& p)
+                 {
+                     p["mod_wheel"] = t < 4.5 ? lerp(t, 0.5, 4.5, 0.0f, 1.0f) : lerp(t, 4.5, 5.5, 1.0f, 0.3f);
+                     p["pitch_wheel"] = t < 6.0   ? 0.0f
+                                        : t < 6.6 ? lerp(t, 6.0, 6.6, 0.0f, 1.0f)
+                                        : t < 8.0 ? 1.0f
+                                                  : lerp(t, 8.0, 8.3, 1.0f, 0.0f);
+                 }});
+
+    std::vector<Note> wobble;
+    for (int b = 0; b < 4; ++b)
+    {
+        const double t0 = b * 2.0;
+        const int root = b % 2 == 0 ? 29 : 27;
+        wobble.push_back({t0, t0 + 1.9, root});
+    }
+    s.push_back(
+        {4,
+         "08_dub_wobble",
+         "Basse dub à 120 BPM : deux scies 16′, filtre bas et résonant, LFO sinus en croches pointées "
+         "(≈ 2,67 Hz) sur la coupure, MOD à fond. RATE passe à 8 Hz à 4 s (wobble en doubles croches).",
+         8.5,
+         {{"osc1_wave", 1},
+          {"osc2_wave", 1},
+          {"osc2_octave", 0},
+          {"osc2_freq", 0.015f},
+          {"cutoff", 180.0f},
+          {"resonance", 0.6f},
+          {"env_amt", 0.1f},
+          {"attack", 0.003f},
+          {"decay", 0.5f},
+          {"sustain", 0.9f},
+          {"release", 0.15f},
+          {"kbd_track", 1},
+          {"lfo_wave", 0},
+          {"lfo_cutoff_amt", 0.55f},
+          {"mod_wheel", 1.0f}},
+         wobble,
+         [](double t, auto& p) { p["lfo_rate"] = t < 4.0 ? 8.0f / 3.0f : 8.0f; }});
+
+    s.push_back({4,
+                 "09_slow_pwm",
+                 "Carrés 8′ et 16′, PWM lente (LFO sinus à 0,4 Hz, PULSE WIDTH AMT 0,9, MOD à fond) : "
+                 "le timbre s'ouvre et se referme comme un chorus, do grave tenu.",
+                 10.0,
+                 {{"osc1_octave", 2},
+                  {"osc1_wave", 2},
+                  {"osc2_octave", 0},
+                  {"osc2_wave", 2},
+                  {"osc2_freq", 0.006f},
+                  {"cutoff", 3500.0f},
+                  {"resonance", 0.1f},
+                  {"env_amt", 0.0f},
+                  {"attack", 0.2f},
+                  {"sustain", 1.0f},
+                  {"release", 0.8f},
+                  {"lfo_rate", 0.4f},
+                  {"lfo_wave", 0},
+                  {"lfo_pw_amt", 0.9f},
+                  {"lfo_cutoff_amt", 0.0f},
+                  {"mod_wheel", 1.0f}},
+                 {{0.0, 9.0, 48}},
+                 nullptr});
+
+    std::vector<Note> sh;
+    for (int i = 0; i < 16; ++i)
+        sh.push_back({i * 0.5, i * 0.5 + 0.45, i % 4 == 3 ? 43 : 36});
+    Scenario shScenario{
+        4,
+        "10_sample_hold_cutoff",
+        "Câble S/H OUT → CUTOFF IN (aperçu de la patch bay) : LFO à 8 Hz, la coupure saute à une "
+        "valeur au hasard à chaque cycle, résonance haute, croches de basse sur do et sol.",
+        8.5,
+        {{"osc1_wave", 1},
+         {"osc2_wave", 2},
+         {"osc2_octave", 1},
+         {"cutoff", 600.0f},
+         {"resonance", 0.72f},
+         {"env_amt", 0.0f},
+         {"attack", 0.002f},
+         {"decay", 0.3f},
+         {"sustain", 0.7f},
+         {"release", 0.08f},
+         {"lfo_rate", 8.0f},
+         {"lfo_cutoff_amt", 0.0f}},
+        sh,
+        nullptr};
+    shScenario.cables.cutoffIn = gmz::CvSource::sampleHold;
+    s.push_back(shScenario);
+
+    s.push_back(
+        {4,
+         "11_audio_rate_fm",
+         "LFO en audio sur la hauteur (façon FM) : sinus, OSC 1 en triangle seul, MOD à fond. RATE monte "
+         "de 30 Hz à 1,3 kHz en 6 s, puis PITCH AMT de 0,15 à 0,6 sur RATE fixe à 220 Hz.",
+         11.0,
+         {{"osc1_octave", 2},
+          {"osc1_wave", 0},
+          {"mix_osc1", 0.6f},
+          {"mix_osc2", 0.0f},
+          {"cutoff", 9000.0f},
+          {"resonance", 0.1f},
+          {"env_amt", 0.0f},
+          {"sustain", 1.0f},
+          {"release", 0.3f},
+          {"lfo_wave", 0},
+          {"lfo_cutoff_amt", 0.0f},
+          {"mod_wheel", 1.0f}},
+         {{0.0, 10.5, 57}},
+         [](double t, auto& p)
+         {
+             if (t < 6.5)
+             {
+                 p["lfo_rate"] = 30.0f * std::pow(1300.0f / 30.0f, lerp(t, 0.5, 6.5, 0.0f, 1.0f));
+                 p["lfo_pitch_amt"] = 0.25f;
+             }
+             else
+             {
+                 p["lfo_rate"] = 220.0f;
+                 p["lfo_pitch_amt"] = lerp(t, 6.5, 10.0, 0.15f, 0.6f);
+             }
+         }});
     return s;
 }
 
-int renderWavs(const juce::File& dir)
+int renderWavs(const juce::File& dir, int phase)
 {
     for (const auto& sc : scenarios())
     {
+        if (phase != 0 && sc.phase != phase)
+            continue;
         GrandmotherzProcessor p;
+        p.setCables(sc.cables);
         p.setPlayConfigDetails(0, 2, rate, block);
         auto params = sc.params;
         for (const auto& [id, v] : params)
@@ -269,10 +425,11 @@ int main(int argc, char** argv)
     const juce::String mode = argc >= 3 ? juce::String(argv[1]) : juce::String();
     if (mode != "--ui" && mode != "--wav")
     {
-        std::fprintf(stderr, "usage : GmzRender --ui <dossier> | --wav <dossier>\n");
+        std::fprintf(stderr, "usage : GmzRender --ui <dossier> | --wav <dossier> [phase]\n");
         return 1;
     }
     const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argv[2]);
     dir.createDirectory();
-    return mode == "--ui" ? renderUi(dir) : renderWavs(dir);
+    const int phase = argc >= 4 ? juce::String(argv[3]).getIntValue() : 0;
+    return mode == "--ui" ? renderUi(dir) : renderWavs(dir, phase);
 }

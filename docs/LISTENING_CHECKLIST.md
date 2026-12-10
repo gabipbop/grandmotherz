@@ -38,3 +38,30 @@ Questions :
    est-il équilibré par rapport aux notes seules ?
 8. **Aliasing** : entends-tu des fréquences parasites qui descendent quand la hauteur monte, dans 04 ou 03 ?
 9. **Général** : quelque chose sonne-t-il « plugin » plutôt qu'« analogique » ? Si oui, où (fichier et seconde) ?
+
+## Phase 4 — Modulation (10/12/2026)
+
+Fichiers dans `renders/phase4/` (`build/debug/GmzRender --wav renders/phase4 4`) :
+
+| Fichier | Ce qu'on entend |
+|---|---|
+| `07_vibrato_wheel.wav` | Lead mi3, LFO sinus 5,5 Hz, PITCH AMT 0,25 : molette MOD de 0 à 1 (0,5 → 4,5 s), retombe à 0,3, puis pitch bend +2 demi-tons (6 → 8 s) |
+| `08_dub_wobble.wav` | Basse dub 120 BPM, LFO sinus en croches pointées sur la coupure (CUTOFF AMT 0,55), puis RATE ×3 à 4 s |
+| `09_slow_pwm.wav` | Deux carrés (8′ et 16′), PWM lente à 0,4 Hz, PULSE WIDTH AMT 0,9 |
+| `10_sample_hold_cutoff.wav` | S/H → CUTOFF IN (câble simulé), LFO 8 Hz, résonance 0,72, croches de basse |
+| `11_audio_rate_fm.wav` | LFO sinus en audio sur la hauteur d'un triangle : RATE de 30 Hz à 1,3 kHz (0,5 → 6,5 s), puis PITCH AMT de 0,15 à 0,6 à 220 Hz |
+
+Questions :
+
+1. **Vibrato** (07) : la profondeur monte-t-elle de façon naturelle avec la molette ? À 0,25 de PITCH AMT et MOD à fond
+   (≈ ±1,5 demi-ton), le vibrato est-il trop large, ou la loi du knob (quadratique, H15) te semble-t-elle juste ?
+2. **Pitch bend** (07) : la montée de +2 demi-tons est-elle propre, sans marches ?
+3. **Wobble** (08) : le balayage du filtre est-il assez profond et rond ? Le passage en wobble rapide à 4 s claque-t-il
+   comme attendu, sans clic ?
+4. **PWM** (09) : le chorus de la PWM lente est-il riche, sans « trou » ni claquement aux butées (5 / 95 %) ?
+5. **S/H** (10) : les pas de coupure sont-ils nets et bien aléatoires ? Le rythme (un pas par cycle) est-il celui
+   attendu ?
+6. **FM** (11) : quand le LFO monte en audio, entends-tu les bandes latérales métalliques attendues, sans grésillement
+   numérique ? Le haut de course (1,3 kHz) va-t-il assez loin ?
+7. **Profondeurs max** (H15–H17) : PITCH ±2 octaves, CUTOFF ±5 octaves, PWM ±45 % à fond : trop, pas assez ?
+8. **Général** : quelque chose sonne-t-il « plugin » plutôt qu'« analogique » ? Où (fichier et seconde) ?

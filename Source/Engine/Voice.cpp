@@ -131,10 +131,12 @@ float Voice::processSample(const VoiceFrame& f, const VoiceSettings& s) noexcept
     const float kb = glide.processSample(!s.gatedGlide || gate);
     const float d1 = s.drift ? drift1.processSample() * cal::driftCents / 1200.0f : 0.0f;
     const float d2 = s.drift ? drift2.processSample() * cal::driftCents / 1200.0f : 0.0f;
-    const float common = kb + (f.fineSemitones + varianceSemitones) / 12.0f;
+    const float common =
+        kb + (f.fineSemitones + varianceSemitones) / 12.0f + f.bendOctaves + f.lfoPitchOctaves;
     const float v1 = common + f.osc1Octave + d1;
     const float v2 = common + f.osc2Octave + f.osc2Semitones / 12.0f + d2;
 
+    lastOsc1Volts = v1;
     const double f1 = dsp::voltsToHz(v1);
     // LIN FM (H5) : linéaire, la fréquence ne passe pas sous 0.
     const double f2 = std::max(0.0, static_cast<double>(dsp::voltsToHz(v2)) *
@@ -143,7 +145,7 @@ float Voice::processSample(const VoiceFrame& f, const VoiceSettings& s) noexcept
     // PWM (carré et impulsion seulement) : +5 V resserre l'impulsion jusqu'à la butée de 5 %.
     const auto width = [&f](const dsp::Vco& o) noexcept
     {
-        const float base = o.baseWidth();
+        const float base = o.baseWidth() + f.lfoPulseWidth;
         return base - std::clamp(f.pwmVolts / 5.0f, 0.0f, 1.0f) * (base - cal::minPulseWidth);
     };
     osc1.setWave(f.osc1Wave);
@@ -157,7 +159,9 @@ float Voice::processSample(const VoiceFrame& f, const VoiceSettings& s) noexcept
     const float e = env.processSample();
     const float kbr = kbEnv.processSample();
     ladder.setResonance(f.resonance);
-    ladder.setCutoffVolts(f.cutoffVolts + f.kbdTrack * kb + f.envAmtOctaves * e);
+    lastCutoffVolts =
+        f.cutoffVolts + f.kbdTrack * kb + f.envAmtOctaves * e + f.lfoCutoffVolts + f.cutoffInVolts;
+    ladder.setCutoffVolts(lastCutoffVolts);
     const float filtered = ladder.processSample(mixed);
 
     float vca = e;

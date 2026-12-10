@@ -2,6 +2,7 @@
 
 #include "Calibration.h"
 #include "DSP/Adsr.h"
+#include "DSP/Lfo.h"
 
 #include <cmath>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -36,6 +37,13 @@ inline constexpr const char* attenuator = "attenuator";
 inline constexpr const char* volume = "volume";
 inline constexpr const char* voiceMode = "voice_mode";
 inline constexpr const char* polyVoices = "poly_voices";
+inline constexpr const char* lfoRate = "lfo_rate";
+inline constexpr const char* lfoWave = "lfo_wave";
+inline constexpr const char* lfoPitchAmt = "lfo_pitch_amt";
+inline constexpr const char* lfoCutoffAmt = "lfo_cutoff_amt";
+inline constexpr const char* lfoPwAmt = "lfo_pw_amt";
+inline constexpr const char* pitchWheel = "pitch_wheel";
+inline constexpr const char* modWheel = "mod_wheel";
 
 // Plage exponentielle (knob ↔ Hz) : la course de l'automation suit celle du knob du panneau.
 inline juce::NormalisableRange<float> expRange(float lo, float hi)
@@ -103,6 +111,24 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     add(std::make_unique<Float>(ParameterID{volume, 1}, "Volume", unit, 0.7f));
     add(std::make_unique<Choice>(ParameterID{voiceMode, 1}, "Voice Mode", StringArray{"MONO", "POLY"}, 0));
     add(std::make_unique<AudioParameterInt>(ParameterID{polyVoices, 1}, "Poly Voices", 2, 8, 6));
+
+    // MODULATION (§10) et molettes (§3.3).
+    const auto lfoHertz = AudioParameterFloatAttributes().withStringFromValueFunction(
+        [](float v, int)
+        {
+            return v < 10.0f     ? String(v, 2) + " Hz"
+                   : v < 1000.0f ? String(v, 1) + " Hz"
+                                 : String(v / 1000.0f, 2) + " kHz";
+        });
+    add(std::make_unique<Float>(ParameterID{lfoRate, 1}, "LFO Rate",
+                                expRange(cal::lfoRateMinHz, cal::lfoRateMaxHz), 4.0f, lfoHertz));
+    add(std::make_unique<Choice>(ParameterID{lfoWave, 1}, "LFO Waveform",
+                                 StringArray{"SINE", "SAW", "RAMP", "SQUARE"}, 0));
+    add(std::make_unique<Float>(ParameterID{lfoPitchAmt, 1}, "Pitch Amt", unit, 0.0f));
+    add(std::make_unique<Float>(ParameterID{lfoCutoffAmt, 1}, "Cutoff Amt", unit, 0.3f));
+    add(std::make_unique<Float>(ParameterID{lfoPwAmt, 1}, "Pulse Width Amt", unit, 0.0f));
+    add(std::make_unique<Float>(ParameterID{pitchWheel, 1}, "Pitch Wheel", bipolar, 0.0f));
+    add(std::make_unique<Float>(ParameterID{modWheel, 1}, "Mod Wheel", unit, 0.0f));
     return layout;
 }
 } // namespace gmz::params

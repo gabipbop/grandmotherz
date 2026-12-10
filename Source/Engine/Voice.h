@@ -47,9 +47,15 @@ struct VoiceFrame
     float kbdTrack = 0.5f; // 0, 0,5 ou 1
     float envAmtOctaves = 0.0f;
     VcaMode vcaMode = VcaMode::env;
+    // MODULATION (LFO × profondeur × molette MOD) et molette PITCH, communes à toutes les voix.
+    float lfoPitchOctaves = 0.0f; // OSC 1 et OSC 2
+    float lfoCutoffVolts = 0.0f;  // 1 V/oct
+    float lfoPulseWidth = 0.0f;   // écart de rapport cyclique (carré et impulsion)
+    float bendOctaves = 0.0f;     // OSC 1 et OSC 2 (et KB OUT, comme le clavier)
     // Entrées de patch (phase 7) : 0 V sans câble.
     float linFmVolts = 0.0f;
     float pwmVolts = 0.0f;
+    float cutoffInVolts = 0.0f;
 };
 
 class Voice
@@ -74,6 +80,11 @@ public:
     bool isGateOn() const noexcept { return gate; }
     int getNote() const noexcept { return note; }
     float keyboardVolts() const noexcept { return glide.value(); }
+    void setVelocity(float v) noexcept { velocity = v; }
+    float getVelocity() const noexcept { return velocity; } // 0..1, pour KB VEL OUT
+    // Dernières tensions calculées (mesures et UI) : hauteur d'OSC 1 et coupure du filtre, en volts.
+    float osc1Volts() const noexcept { return lastOsc1Volts; }
+    float cutoffVolts() const noexcept { return lastCutoffVolts; }
 
 private:
     struct Drift
@@ -109,5 +120,7 @@ private:
     bool gate = false;
     int gapSamples = 0;
     float varianceSemitones = 0.0f;
+    float velocity = 0.0f;
+    float lastOsc1Volts = 0.0f, lastCutoffVolts = 0.0f;
 };
 } // namespace gmz

@@ -119,7 +119,8 @@ if(GMZ_BUILD_TESTS)
         Tests/PitchTests.cpp
         Tests/VoiceAllocatorTests.cpp
         Tests/DspTests.cpp
-        Tests/EngineTests.cpp)
+        Tests/EngineTests.cpp
+        Tests/ModulationTests.cpp)
     target_link_libraries(GmzTests PRIVATE gmz_core gmz_warnings Catch2::Catch2WithMain)
     catch_discover_tests(GmzTests)
 

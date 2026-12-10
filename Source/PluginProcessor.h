@@ -41,6 +41,9 @@ public:
 
     static constexpr int oversamplingFactor = 4;
 
+    // Câbles déjà gérés par le moteur (aperçu de la patch bay, phase 7). Hors lecture seulement (rendus).
+    void setCables(const gmz::Cables& c) noexcept { engine.setCables(c); }
+
 private:
     void handleMidi(const juce::MidiMessage& m) noexcept;
     gmz::EngineParams readParams() const noexcept;
@@ -50,8 +53,11 @@ private:
     {
         std::atomic<float>*glide, *legatoGlide, *osc1Octave, *osc1Wave, *osc2Octave, *osc2Freq, *osc2Wave,
             *sync, *fineTune, *mixOsc1, *mixOsc2, *mixNoise, *cutoff, *resonance, *kbdTrack, *envAmt, *attack,
-            *decay, *sustain, *release, *vcaMode, *volume, *voiceMode, *polyVoices;
+            *decay, *sustain, *release, *vcaMode, *volume, *voiceMode, *polyVoices, *lfoRate, *lfoWave,
+            *lfoPitchAmt, *lfoCutoffAmt, *lfoPwAmt, *pitchWheel, *modWheel;
     };
+
+    void readWheels() noexcept;
 
     juce::AudioProcessorValueTreeState state;
     Raw raw{};
@@ -59,6 +65,9 @@ private:
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
     juce::AudioBuffer<float> mono;
     int maxBlock = 0;
+    // Molettes : la dernière source qui bouge gagne (paramètre automatisé ou MIDI).
+    float lastPitchParam = 0.0f, lastModParam = 0.0f;
+    int modMsb = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrandmotherzProcessor)
 };

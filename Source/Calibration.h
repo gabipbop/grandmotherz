@@ -46,6 +46,18 @@ inline constexpr float envPeakVolts = 8.0f;           // H7 : +ENV OUT 0 → +8 
 inline constexpr float multiTrigFastSeconds = 0.004f; // §3.1 Multi Trig rapide
 inline constexpr float multiTrigSlowSeconds = 0.020f; // §3.1 Multi Trig lent
 
+// --- Modulation (LFO, S/H, molettes) ------------------------------------------------------------------
+inline constexpr float lfoRateMinHz = 0.07f;         // manuel : RATE de 0,07 Hz…
+inline constexpr float lfoRateMaxHz = 1300.0f;       // … à 1,3 kHz
+inline constexpr float lfoPeakVolts = 5.0f;          // manuel : WAVE OUT 10 V crête à crête, S/H OUT ±5 V
+inline constexpr float lfoSyncThresholdVolts = 1.0f; // §10 : front montant > ~1 V sur SYNC IN
+inline constexpr float lfoPitchMaxOctaves = 2.0f;    // H15 : PITCH AMT et MOD à fond = ±2 octaves
+inline constexpr float lfoPitchAmtExponent = 2.0f;   // H15 : loi quadratique (vibrato fin en début de course)
+inline constexpr float lfoCutoffMaxOctaves = 5.0f;   // H16 : CUTOFF AMT à fond = WAVE OUT (±5 V) en 1 V/oct
+inline constexpr float lfoPwMaxSwing = 0.45f;        // H17 : PULSE WIDTH AMT à fond = ±45 % (butées 5–95 %)
+inline constexpr float pitchBendDefaultSemitones = 2.0f; // réglage global v1.1.3 : 0 (off) à 12, défaut 2
+inline constexpr float wheelSmoothingSeconds = 0.002f;   // lissage des molettes (pas de MIDI → pas audibles)
+
 // --- Utilitaires et sortie ----------------------------------------------------------------------------
 inline constexpr float hpfMinHz = 20.0f; // H10
 inline constexpr float hpfMaxHz = 5000.0f;
@@ -54,4 +66,5 @@ inline constexpr float outputDcBlockHz = 5.0f;
 inline constexpr float outputVolts = 5.0f;     // ±5 V interne → ±1,0 en sortie
 inline constexpr float outputClipKnee = 0.85f; // écrêtage doux de sécurité au-delà de 0,85
 inline constexpr float paramSmoothingSeconds = 0.005f;
+inline constexpr float kbVelRangeVolts = 10.0f; // KB VEL OUT : −5..+5 V (défaut) ou 0..+10 V (réglage global)
 } // namespace gmz::cal

@@ -1,5 +1,15 @@
 # Changelog
 
+## [Non publié]
+### Phase 4 — Modulation (branche `phase-4-modulation`)
+- LFO 0,07 Hz–1,3 kHz (sinus, scie descendante, rampe montante, carré), anti-repliement PolyBLEP, reset par SYNC IN,
+  RATE IN en 1 V/oct ; S/H échantillonné à chaque début de cycle. Un seul LFO, aussi en POLY.
+- PITCH / CUTOFF / PULSE WIDTH AMT multipliés par la molette MOD (CC1, 14 bits avec CC33).
+- Molette PITCH (pitch bend MIDI, plage 0–12 demi-tons, défaut 2) sur OSC 1 et OSC 2.
+- Vélocité mémorisée par voix pour KB VEL OUT (non câblée, comme l'original).
+- 7 paramètres : `lfo_rate`, `lfo_wave`, `lfo_pitch_amt`, `lfo_cutoff_amt`, `lfo_pw_amt`, `pitch_wheel`, `mod_wheel`.
+- `GmzRender --wav <dossier> 4` : 5 rendus d'écoute de la modulation.
+
 ## [0.3.0] — 10/12/2026
 ### Phase 3 — Voix (validée à l'écoute par Gaby)
 - Voix complète : glide (LCR/LCT/EXP, Gated, Legato), 2 VCO PolyBLEP/BLAMP (4 formes, octaves, FREQUENCY, sync dur,

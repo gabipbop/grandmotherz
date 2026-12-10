@@ -25,6 +25,27 @@ dsp::Wave waveFor(int index) noexcept
         return dsp::Wave::pulse;
     }
 }
+
+dsp::LfoWave lfoWaveFor(int index) noexcept
+{
+    switch (std::clamp(index, 0, 3))
+    {
+    case 0:
+        return dsp::LfoWave::sine;
+    case 1:
+        return dsp::LfoWave::saw;
+    case 2:
+        return dsp::LfoWave::ramp;
+    default:
+        return dsp::LfoWave::square;
+    }
+}
+
+// Profondeur de PITCH AMT en octaves (H15 : loi quadratique, ±2 octaves à fond).
+float pitchDepthOctaves(float amt) noexcept
+{
+    return std::pow(std::clamp(amt, 0.0f, 1.0f), cal::lfoPitchAmtExponent) * cal::lfoPitchMaxOctaves;
+}
 } // namespace
 
 void Engine::prepare(double oversampledRate) noexcept
@@ -34,6 +55,11 @@ void Engine::prepare(double oversampledRate) noexcept
         voices[static_cast<std::size_t>(i)].prepare(sr, static_cast<uint32_t>(i + 1));
     for (auto* s : {&cutoff, &resonance, &mix1, &mix2, &mixNoise, &osc2Semis, &fine, &envAmt, &volume})
         s->prepare(sr);
+    for (auto* s : {&pitchAmt, &cutoffAmt, &pwAmt})
+        s->prepare(sr);
+    bendWheel.prepare(sr, cal::wheelSmoothingSeconds);
+    modWheelSmooth.prepare(sr, cal::wheelSmoothingSeconds);
+    modLfo.prepare(sr);
     dcBlock.prepare(sr);
     dcBlock.setCutoff(cal::outputDcBlockHz);
     smoothersPrimed = false;
@@ -46,6 +72,7 @@ void Engine::reset() noexcept
     for (auto& v : voices)
         v.reset();
     seen = {};
+    modLfo.reset();
     dcBlock.reset();
 }
 
@@ -76,6 +103,11 @@ void Engine::setParams(const EngineParams& p) noexcept
         fine.snap(p.fineTune * cal::fineTuneSemitones);
         envAmt.snap(p.envAmt * cal::envAmtOctaves);
         volume.snap(p.volume);
+        pitchAmt.snap(pitchDepthOctaves(p.lfoPitchAmt));
+        cutoffAmt.snap(p.lfoCutoffAmt);
+        pwAmt.snap(p.lfoPwAmt);
+        bendWheel.snap(pitchWheel);
+        modWheelSmooth.snap(modWheel);
     }
 }
 
@@ -111,6 +143,8 @@ void Engine::syncVoices() noexcept
         const auto& st = alloc.voice(i);
         auto& v = voices[static_cast<std::size_t>(i)];
         auto& s = seen[static_cast<std::size_t>(i)];
+        if (st.gate && (st.triggerCount != s.triggers || st.note != s.note))
+            v.setVelocity(st.velocity);
         if (st.triggerCount != s.triggers && st.gate)
             v.startNote(st.note, anyHeld, settings.multiTrig && s.gate ? gap : 0.0f, glideSeconds,
                         params.legatoGlide, settings.voice);
@@ -131,6 +165,12 @@ bool Engine::voiceRuns(int i) const noexcept
     if (mode == VcaMode::drone && params.voiceMode == VoiceMode::mono && i != 0)
         return false;
     return v.isSounding(mode);
+}
+
+float Engine::kbVelOutVolts(int voiceIndex) const noexcept
+{
+    const float v = voices[static_cast<std::size_t>(std::clamp(voiceIndex, 0, maxVoices - 1))].getVelocity();
+    return settings.kbVelUnipolar ? v * cal::kbVelRangeVolts : (v - 0.5f) * cal::kbVelRangeVolts;
 }
 
 int Engine::soundingVoices() const noexcept
@@ -165,6 +205,12 @@ void Engine::render(float* out, int numSamples) noexcept
     const float cutoffTarget =
         dsp::hzToVolts(std::clamp(params.cutoffHz, cal::cutoffMinHz, cal::cutoffMaxHz));
 
+    // MODULATION : un seul LFO, commun à toutes les voix (aussi en POLY).
+    modLfo.setWave(lfoWaveFor(params.lfoWave));
+    const double lfoHz = std::clamp(params.lfoRateHz, cal::lfoRateMinHz, cal::lfoRateMaxHz);
+    const float pitchTarget = pitchDepthOctaves(params.lfoPitchAmt);
+    const float bendRange = std::clamp(settings.pitchBendSemitones, 0.0f, 12.0f) / 12.0f;
+
     for (int n = 0; n < numSamples; ++n)
     {
         f.cutoffVolts = cutoff.process(cutoffTarget);
@@ -176,6 +222,25 @@ void Engine::render(float* out, int numSamples) noexcept
         f.fineSemitones = fine.process(params.fineTune * cal::fineTuneSemitones);
         f.envAmtOctaves = envAmt.process(params.envAmt * cal::envAmtOctaves);
         const float vol = volume.process(params.volume);
+
+        const float lfo = modLfo.processSample(lfoHz) / cal::lfoPeakVolts; // ±1
+        const float wheel = modWheelSmooth.process(modWheel);
+        f.lfoPitchOctaves = lfo * wheel * pitchAmt.process(pitchTarget);
+        f.lfoCutoffVolts = lfo * wheel * cutoffAmt.process(params.lfoCutoffAmt) * cal::lfoCutoffMaxOctaves;
+        f.lfoPulseWidth = lfo * wheel * pwAmt.process(params.lfoPwAmt) * cal::lfoPwMaxSwing;
+        f.bendOctaves = bendWheel.process(pitchWheel) * bendRange;
+        switch (cables.cutoffIn)
+        {
+        case CvSource::none:
+            f.cutoffInVolts = 0.0f;
+            break;
+        case CvSource::lfoWave:
+            f.cutoffInVolts = modLfo.value();
+            break;
+        case CvSource::sampleHold:
+            f.cutoffInVolts = modLfo.sampleHold();
+            break;
+        }
 
         float sum = 0.0f;
         for (int i = 0; i < maxVoices; ++i)

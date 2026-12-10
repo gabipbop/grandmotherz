@@ -1,8 +1,10 @@
 #pragma once
 
+#include "DSP/Lfo.h"
 #include "Engine/Voice.h"
 #include "Voices/VoiceAllocator.h"
 
+#include <algorithm>
 #include <array>
 
 // Moteur de synthèse (sans JUCE) : reçoit les notes, répartit les voix (VoiceAllocator), fait sonner
@@ -32,6 +34,27 @@ struct EngineParams
     float volume = 0.7f;
     VoiceMode voiceMode = VoiceMode::mono;
     int polyVoices = 6;
+    // MODULATION (§10). Les molettes ne sont pas ici : elles suivent aussi le MIDI (setPitchWheel /
+    // setModWheel).
+    float lfoRateHz = 4.0f;
+    int lfoWave = 0;           // 0..3 = sine saw ramp square
+    float lfoPitchAmt = 0.0f;  // 0..1
+    float lfoCutoffAmt = 0.3f; // 0..1
+    float lfoPwAmt = 0.0f;     // 0..1
+};
+
+// Sources de CV pour les entrées de patch déjà gérées par le moteur. Aperçu de la patch bay (phase 7) :
+// seule CUTOFF IN existe pour l'instant, utilisée par les rendus d'écoute (S/H → CUTOFF IN).
+enum class CvSource
+{
+    none,
+    lfoWave,
+    sampleHold
+};
+
+struct Cables
+{
+    CvSource cutoffIn = CvSource::none;
 };
 
 // Réglages globaux (state, menu en phase 8).
@@ -40,7 +63,9 @@ struct EngineSettings
     VoiceSettings voice;
     NotePriority priority = NotePriority::last;
     bool multiTrig = false;
-    float osc2RangeSemitones = 7.0f; // 0..18
+    float osc2RangeSemitones = 7.0f;                           // 0..18
+    float pitchBendSemitones = cal::pitchBendDefaultSemitones; // 0 (off)..12
+    bool kbVelUnipolar = false;                                // KB VEL OUT : −5..+5 V (défaut) ou 0..+10 V
 };
 
 class Engine
@@ -53,6 +78,13 @@ public:
 
     void setParams(const EngineParams& p) noexcept;
     void setSettings(const EngineSettings& s) noexcept;
+    void setCables(const Cables& c) noexcept { cables = c; }
+
+    // Molettes (§3.3) : PITCH −1..+1 (retour au centre), MOD 0..1. Dernière valeur reçue (MIDI ou paramètre).
+    void setPitchWheel(float v) noexcept { pitchWheel = std::clamp(v, -1.0f, 1.0f); }
+    void setModWheel(float v) noexcept { modWheel = std::clamp(v, 0.0f, 1.0f); }
+    float getPitchWheel() const noexcept { return pitchWheel; }
+    float getModWheel() const noexcept { return modWheel; }
 
     void noteOn(int note, float velocity) noexcept;
     void noteOff(int note) noexcept;
@@ -64,6 +96,8 @@ public:
     const VoiceAllocator& allocator() const noexcept { return alloc; }
     const Voice& voice(int i) const noexcept { return voices[static_cast<std::size_t>(i)]; }
     int soundingVoices() const noexcept;
+    const dsp::Lfo& lfo() const noexcept { return modLfo; }
+    float kbVelOutVolts(int voiceIndex) const noexcept; // KB VEL OUT de la voix (non câblée en interne)
 
 private:
     struct Seen
@@ -83,7 +117,11 @@ private:
     std::array<Voice, maxVoices> voices;
     std::array<Seen, maxVoices> seen{};
 
+    Cables cables;
+    float pitchWheel = 0.0f, modWheel = 0.0f;
+    dsp::Lfo modLfo;
     dsp::Smoother cutoff, resonance, mix1, mix2, mixNoise, osc2Semis, fine, envAmt, volume;
+    dsp::Smoother pitchAmt, cutoffAmt, pwAmt, bendWheel, modWheelSmooth;
     dsp::OnePole dcBlock;
     bool smoothersPrimed = false;
 };

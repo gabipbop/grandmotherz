@@ -313,6 +313,9 @@ Référence visuelle : photos de l'édition noire (photo fournie par Gaby, copi�
 | H12 | Résonance d'auto-oscillation | 88 % de la course |
 | H13 | Course de FINE TUNE | ±1 demi-ton |
 | H14 | ENV AMT à fond | +8 octaves (+ENV 8 V en 1 V/oct) |
+| H15 | PITCH AMT à fond (MOD à fond) | ±2 octaves, loi quadratique du knob |
+| H16 | CUTOFF AMT à fond (MOD à fond) | ±5 octaves (WAVE OUT ±5 V en 1 V/oct) |
+| H17 | PULSE WIDTH AMT à fond (MOD à fond) | ±45 % de rapport cyclique, butées 5–95 % |
 
 
 Sources des valeurs ajoutées : réglages globaux v1.1.3 (https://back.moogmusic.com/sites/default/files/2021-06/Grandmother_Global_Settings.pdf), mesures d'attaque sur le forum du fabricant (https://forum.moogmusic.com/viewtopic.php?p=186603).
