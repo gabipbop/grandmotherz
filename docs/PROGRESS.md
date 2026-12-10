@@ -17,6 +17,18 @@ noir sans clavier).
 
 ### Fait
 - Tests purs compilés et verts sous Linux (g++ 13, `-Werror`) : 9 cas, 35 assertions.
+- Validation macOS (10/12/2026, Apple Silicon, SDK macOS 27) sans aucune correction de code :
+  - preset `debug` : build OK, plugins installés, `ctest` 10/10 ;
+  - preset `tests` (`-Werror`) : build OK, `ctest` 10/10. Zéro warning dans le code du projet ; 3 warnings
+    `-Wdeprecated-declarations` restent dans JUCE 8.0.15 (`juce_CGMetalLayerRenderer_mac.h`, stockage Metal
+    « Managed » déprécié par macOS 27), hors de notre contrôle ;
+  - `auval -v aumu Gmtz Rwps` : AU VALIDATION SUCCEEDED ;
+  - pluginval niveau 5 sur `build/debug/.../VST3/Grandmotherz.vst3` : SUCCESS ;
+  - capture `GmzRender --ui` : `renders/ui/panneau.png` (1200×580) et `panneau@2x.png`.
 
 ### À faire
-- Build macOS, ctest, auval, pluginval 5, capture du panneau.
+- Chargement dans Ableton (validation manuelle par Gaby), puis merge de `phase-2-squelette` dans `main`.
+- Écarts du panneau à corriger dans les phases UI : les modules sont des cadres vides (aucun bouton, sélecteur,
+  jack ni sérigraphie) ; proportions différentes de la référence (modules hauts, bandeau fin) ; la rangée
+  « REAR PANEL » n'existe pas sur la face avant de la référence ; molettes et boutons PLAY/HOLD/TAP à reprendre.
+- Surveiller une version de JUCE qui corrige les dépréciations Metal de macOS 27.

@@ -24,7 +24,7 @@ cmake --preset tests && cmake --build --preset tests && ctest --preset tests    
 cmake --preset asan && cmake --build --preset asan && ctest --preset asan       # ASan + UBSan
 cmake --preset release && cmake --build --preset release && ctest --preset release
 git ls-files '*.cpp' '*.h' | xargs clang-format -i
-tools/pluginval.sh build/release/Grandmotherz_artefacts/Release/VST3/GRANDMOTHERZ.vst3 10
+tools/pluginval.sh build/release/Grandmotherz_artefacts/Release/VST3/Grandmotherz.vst3 10
 auval -v aumu Gmtz Rwps
 build/debug/GmzRender --ui renders/ui                                           # capture PNG du panneau
 ```
