@@ -49,6 +49,12 @@ public:
     // Suréchantillonnage en cours (réglage global ×2, ×4 ou ×8).
     int getOversamplingFactor() const noexcept { return osFactor; }
 
+    // Interface : ce que le panneau affiche, écrit par le thread audio (molettes suivies en MIDI, LEDs).
+    float shownPitchWheel() const noexcept { return uiPitchWheel.load(std::memory_order_relaxed); }
+    float shownModWheel() const noexcept { return uiModWheel.load(std::memory_order_relaxed); }
+    bool arpLedOn() const noexcept { return uiArpLed.load(std::memory_order_relaxed); }
+    bool lfoLedOn() const noexcept { return uiLfoLed.load(std::memory_order_relaxed); }
+
     // Réglages globaux (§14). Message thread ; passés au thread audio au début du bloc suivant. Changer le
     // suréchantillonnage relance prepareToPlay (traitement suspendu le temps de l'échange).
     void setGlobalSettings(const gmz::GlobalSettings& s);
@@ -117,6 +123,8 @@ private:
     std::atomic<bool> settingsToLoad{false};
     gmz::MidiSettings midiSettings; // copie du thread audio
     int osFactor = 4;
+    std::atomic<float> uiPitchWheel{0.0f}, uiModWheel{0.0f};
+    std::atomic<bool> uiArpLed{false}, uiLfoLed{false};
     double preparedRate = 0.0; // fréquence de base reçue par prepareToPlay (0 : pas encore préparé)
     int preparedBlock = 0;
 

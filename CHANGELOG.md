@@ -1,5 +1,12 @@
 # Changelog
 
+## [Non publié] — phase 8
+### Phase 8 — Interface
+- Panneau rendu dans Blender (fond et filmstrips @1x / @2x) avec les 68 commandes reliées aux paramètres.
+- Câbles de patch dessinés en direct (courbe, ombre, reflet) et tirés à la souris.
+- Barre de presets, menu des réglages globaux, SHIFT (réglage fin, TIE / REST / ACCENT), POLY, SHOCK.
+- LEDs et molettes animées (le MIDI reçu fait bouger les molettes). Taille 50 à 200 %.
+
 ## [0.9.0] — 10/12/2026
 ### Phase 9 — Finitions du moteur (hors UI)
 - Réglages globaux du firmware 1.1.3 sauvés dans le state (30 réglages), suréchantillonnage ×2 / ×4 / ×8 à chaud.

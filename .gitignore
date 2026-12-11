@@ -8,3 +8,4 @@ tools/pluginval.app/
 renders/presets/tous/
 renders/presets/patchsheets/*.wav
 !renders/presets/patchsheets/demo_6_patch_sheets.wav
+__pycache__/

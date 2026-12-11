@@ -8,7 +8,7 @@
 // ×4).
 #include "Parameters.h"
 #include "PluginProcessor.h"
-#include "UI/Panel.h"
+#include "Presets/PresetManager.h"
 
 #include <functional>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1039,21 +1039,43 @@ int renderWavs(const juce::File& dir, int phase)
     return 0;
 }
 
+// Captures de l'interface : panneau au repos (Init), puis le preset d'usine le plus câblé.
 int renderUi(const juce::File& dir)
 {
-    for (int factor : {1, 2})
+    auto write = [&dir](const juce::Image& image, const char* name)
     {
-        gmz::ui::Panel panel;
-        panel.setSize(gmz::ui::Panel::baseWidth * factor, gmz::ui::Panel::baseHeight * factor);
-        const auto image = panel.createComponentSnapshot(panel.getLocalBounds(), true, 1.0f);
-        const auto file = dir.getChildFile(factor == 1 ? "panneau.png" : "panneau@2x.png");
+        const auto file = dir.getChildFile(name);
         file.deleteFile();
         juce::FileOutputStream out(file);
         juce::PNGImageFormat png;
         if (!out.openedOk() || !png.writeImageToStream(image, out))
-            return 2;
+            return false;
         std::printf("%s\n", file.getFullPathName().toRawUTF8());
-    }
+        return true;
+    };
+
+    GrandmotherzProcessor processor;
+    processor.prepareToPlay(48000.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    for (int factor : {1, 2})
+        if (!write(
+                editor->createComponentSnapshot(editor->getLocalBounds(), true, static_cast<float>(factor)),
+                factor == 1 ? "panneau.png" : "panneau@2x.png"))
+            return 2;
+
+    const auto& presets = gmz::factoryPresets();
+    std::size_t most = 0;
+    for (std::size_t i = 1; i < presets.size(); ++i)
+        if (presets[i].cables.size() > presets[most].cables.size())
+            most = i;
+    processor.getPresets().loadFactory(static_cast<int>(most));
+    juce::Thread::sleep(200); // timers dus : câbles, barre des presets
+    juce::Timer::callPendingTimersSynchronously();
+    if (!write(editor->createComponentSnapshot(editor->getLocalBounds(), true, 2.0f), "patch@2x.png"))
+        return 2;
+    std::printf("preset câblé : %s\n", presets[most].name.c_str());
+    editor.reset();
+    processor.releaseResources();
     return 0;
 }
 } // namespace

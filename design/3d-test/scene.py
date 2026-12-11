@@ -307,6 +307,11 @@ def polar(r, deg):
 
 # ---------------------------------------------------------------- éléments
 SILK = 0.0035  # hauteur des petits libellés (m)
+# Pour les filmstrips de l'UI : HARDWARE = pièces mobiles (potards, leviers, boutons,
+# LED, capuchon du fader), PRINT = sérigraphie et pièces fixes autour.
+HARDWARE = True
+PRINT = True
+CONTROLS = []  # (nom, type, x, y, infos) de chaque commande posée, pour layout.json
 
 
 def spun_alu():
@@ -343,12 +348,12 @@ def spun_alu():
     ramp.color_ramp.elements[0].color = (0.03, 0.03, 0.03, 1)
     ramp.color_ramp.elements[1].position = 0.85
     ramp.color_ramp.elements[1].color = (0.9, 0.9, 0.89, 1)
-    L(op("ADD", fac, v=0.02), ramp.inputs["Fac"])
+    L(op("ADD", fac, v=0.1), ramp.inputs["Fac"])
     L(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     # léger éclat propre : le reflet reste lisible quel que soit l'angle de caméra
     if "Emission Color" in bsdf.inputs:
         L(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = 0.32
+        bsdf.inputs["Emission Strength"].default_value = 0.55
     if "Tangent" in bsdf.inputs:
         tang = n.new("ShaderNodeTangent"); tang.direction_type = "RADIAL"; tang.axis = "Z"
         L(tang.outputs["Tangent"], bsdf.inputs["Tangent"])
@@ -384,31 +389,114 @@ def bipolar_arc(name, x, y, R):
         text(sign, x + lx, y + ly, SILK * 1.2, M["silk"])
 
 
-def loft(name, outline, rings, x, y, z0, mat, rot_deg=0.0, bev=0.0):
-    """Extrude un contour 2D (liste de points) le long de `rings` = [(z, échelle), ...]."""
+def loft(name, outline, rings, x, y, z0, mat, rot_deg=0.0, subsurf=1):
+    """Extrude un contour 2D le long de `rings` = [(z, échelle), ...], puis lisse
+    (subdivision Catmull-Clark + normales lisses) pour éviter tout effet low-poly."""
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
     vr = [[bm.verts.new((px * s, py * s, z)) for px, py in outline] for z, s in rings]
     bm.faces.new(list(reversed(vr[0])))
-    bm.faces.new(vr[-1])
+    top = bm.faces.new(vr[-1])
     n = len(outline)
     for lo, hi in zip(vr, vr[1:]):
         for i in range(n):
             j = (i + 1) % n
             bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    # dessus : anneau intérieur + petit polygone central (évite le pincement de la subdivision)
+    bmesh.ops.inset_region(bm, faces=[top], thickness=0.0008, depth=0.0)
     bm.to_mesh(me)
     bm.free()
     obj = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(obj)
     obj.location = (x, y, z0)
     obj.rotation_euler.z = -math.radians(rot_deg)
-    if bev:
-        bevel(obj, bev, segs=3, angle=0.7)
-    smooth(obj, angle=0.7)
+    if subsurf:
+        mod = obj.modifiers.new("lisse", "SUBSURF")
+        mod.levels = 1
+        mod.render_levels = subsurf
+    for poly in me.polygons:
+        poly.use_smooth = True
     return link(obj, mat)
 
 
-def lobed_outline(R, lobes=8, seg=256):
+def knob_rings(R, h, flare=1.46, steps=24):
+    """Profil de révolution continu : jupe évasée à bord arrondi, raccord en douceur
+    vers le corps, léger fruit, arrondi du bord supérieur."""
+    def smoothstep(e0, e1, t):
+        t = min(max((t - e0) / (e1 - e0), 0.0), 1.0)
+        return t * t * (3 - 2 * t)
+    rings = []
+    for i in range(steps + 1):
+        z = h * i / steps
+        s = 1.0 + (flare - 1.0) * (1.0 - smoothstep(R * 0.06, R * 0.34, z))
+        s *= 1.0 - 0.05 * z / h
+        # bord inférieur de la jupe arrondi
+        if z < R * 0.05:
+            s *= 0.97 + 0.03 * math.sin(math.pi / 2 * z / (R * 0.05))
+        # arrondi du bord supérieur (quart de cercle)
+        e = R * 0.08
+        if z > h - e:
+            u = (z - (h - e)) / e
+            s *= 1.0 - 0.06 * (1.0 - math.sqrt(max(1.0 - u * u, 0.0)))
+        rings.append((z, s))
+    return rings
+
+
+def lathe(name, profile, x, y, mat, seg=128):
+    """Pièce de révolution : `profile` = [(rayon, z), ...] du centre vers le bord."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    rings = []
+    for r, z in profile:
+        if r < 1e-7:
+            rings.append([bm.verts.new((0, 0, z))])
+        else:
+            rings.append([bm.verts.new((r * math.cos(2 * math.pi * i / seg),
+                                        r * math.sin(2 * math.pi * i / seg), z))
+                          for i in range(seg)])
+    for lo, hi in zip(rings, rings[1:]):
+        if len(lo) == 1:
+            for i in range(seg):
+                bm.faces.new((lo[0], hi[(i + 1) % seg], hi[i]))
+        else:
+            for i in range(seg):
+                j = (i + 1) % seg
+                bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    obj.location = (x, y, 0)
+    for poly in me.polygons:
+        poly.use_smooth = True
+    return link(obj, mat)
+
+
+def spun_cap(name, Rc, z_top, x, y):
+    """Capuchon alu légèrement bombé, bord arrondi."""
+    dome, edge = Rc * 0.05, Rc * 0.07
+    prof = [(0.0, z_top + dome)]
+    for i in range(1, 13):
+        r = Rc * 0.9 * i / 12
+        prof.append((r, z_top + dome * (1 - (r / (Rc * 0.9)) ** 2)))
+    for i in range(1, 9):
+        a = math.pi / 2 * i / 8
+        prof.append((Rc * 0.9 + (Rc * 0.1) * math.sin(a), z_top - edge * (1 - math.cos(a))))
+    prof.append((Rc, z_top - edge - 0.0006))
+    return lathe(name, prof, x, y, M["spun"])
+
+
+def white_dot(name, x, y, z, size):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=size,
+                                         location=(x, y, z))
+    dot = bpy.context.object
+    dot.name = name
+    dot.scale.z = 0.5
+    bpy.ops.object.shade_smooth()
+    return link(dot, M["index"])
+
+
+def lobed_outline(R, lobes=8, seg=160):
     """Section des potards Moog : 7 lobes arrondis, creux peu profonds.
     Le premier lobe pointe vers +Y (direction de l'index)."""
     pts = []
@@ -436,56 +524,76 @@ def hull(points):
     return lower[:-1] + upper[:-1]
 
 
+def resample(poly, n):
+    """Répartit `n` points régulièrement le long d'un contour fermé."""
+    segs = [(poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly))]
+    lens = [math.dist(a, b) for a, b in segs]
+    total, out, acc, k = sum(lens), [], 0.0, 0
+    for i in range(n):
+        target = total * i / n
+        while acc + lens[k] < target:
+            acc += lens[k]; k += 1
+        t = (target - acc) / lens[k]
+        (ax, ay), (bx, by) = segs[k]
+        out.append((ax + (bx - ax) * t, ay + (by - ay) * t))
+    return out
+
+
 def knob(name, x, y, R, pointer_deg, ticks=11, labels=None, label=None, sweep=150,
          label_size=SILK, bipolar=False):
     """Potard façon Moog (référence : capture du plugin Mariana fournie par Gaby) :
     corps noir à 8 lobes discrets, jupe large évasée, gros capuchon alu tourné très
     brillant, deux points blancs d'index (bord du dessus et jupe)."""
-    h = R * 1.3
-    rings = [(0.0, 1.46), (R * 0.05, 1.46), (R * 0.1, 1.4), (R * 0.28, 1.05),
-             (R * 0.36, 1.0), (h, 0.95)]
-    loft(f"{name}_corps", lobed_outline(R), rings, x, y, 0, M["grip"],
-         rot_deg=pointer_deg, bev=R * 0.05)
-    cylinder(f"{name}_capuchon", R * 0.76, 0.0008, h - 0.0003, x, y, M["spun"],
-             verts=128, bev=0.0002)
-    # point blanc sur la jupe, au bout du lobe d'index
-    for rr, zz, size in ((R * 0.86, h, R * 0.065), (R * 1.36, R * 0.07, R * 0.075)):
-        dx, dy = polar(rr, pointer_deg)  # deux points blancs : bord du dessus + jupe
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=size,
-                                             location=(x + dx, y + dy, zz))
-        dot = bpy.context.object
-        dot.scale.z = 0.5
-        smooth(dot)
-        link(dot, M["index"])
-    scale_marks(name, x, y, R, ticks, sweep, labels, size=label_size)
-    if bipolar:
-        bipolar_arc(name, x, y, R)
-    if label:
-        text(label, x, y - R * 2.05 - 0.001, label_size, M["silk"])
+    CONTROLS.append((name, "knob", x, y, {"radius_mm": R * 1000, "sweep_deg": sweep,
+                                          "default_deg": pointer_deg, "bipolar": bipolar}))
+    if HARDWARE:
+        h = R * 1.3
+        loft(f"{name}_corps", lobed_outline(R), knob_rings(R, h), x, y, 0, M["grip"],
+             rot_deg=pointer_deg)
+        spun_cap(f"{name}_capuchon", R * 0.76, h - 0.0002, x, y)
+        # deux points blancs d'index : bord du dessus + jupe
+        for k, (rr, zz, size) in enumerate(((R * 0.86, h - R * 0.02, R * 0.06),
+                                            (R * 1.36, R * 0.06, R * 0.07))):
+            dx, dy = polar(rr, pointer_deg)
+            white_dot(f"{name}_point{k}", x + dx, y + dy, zz, size)
+    if PRINT:
+        scale_marks(name, x, y, R, ticks, sweep, labels, size=label_size)
+        if bipolar:
+            bipolar_arc(name, x, y, R)
+        if label:
+            text(label, x, y - R * 2.05 - 0.001, label_size, M["silk"])
+
 
 
 def selector(name, x, y, pointer_deg, marks, label, r=0.0068):
     """Sélecteur à bec (« chicken head ») : corps noir en goutte, trait blanc sur
     le bec, capuchon alu sur la partie ronde."""
+    CONTROLS.append((name, "selector", x, y, {"positions_deg": [d for d, _ in marks],
+                                              "labels": [l for _, l in marks],
+                                              "default_deg": pointer_deg}))
     tip = r * 2.1
-    circle = [(r * math.cos(2 * math.pi * i / 96), r * math.sin(2 * math.pi * i / 96))
-              for i in range(96)]
-    outline = hull(circle + [(0.0, tip)])
+    pts = [(r * math.cos(2 * math.pi * i / 128), r * math.sin(2 * math.pi * i / 128))
+           for i in range(128)]
+    pts += [(r * 0.22 * math.cos(2 * math.pi * i / 32), tip - r * 0.22 + r * 0.22 *
+             math.sin(2 * math.pi * i / 32)) for i in range(32)]
+    outline = resample(hull(pts), 128)
     h = r * 1.35
-    loft(f"{name}_corps", outline, [(0.0, 1.12), (r * 0.1, 1.12), (r * 0.22, 1.0), (h, 0.94)],
-         x, y, 0, M["grip"], rot_deg=pointer_deg, bev=r * 0.08)
-    ix, iy = polar(r * 1.35, pointer_deg)
-    box(f"{name}_trait", r * 0.16, r * 1.3, 0.0003, x + ix, y + iy, h + 0.0001,
-        M["index"], rot=-math.radians(pointer_deg))
-    cylinder(f"{name}_capuchon", r * 0.72, 0.0006, h - 0.0002, x, y, M["spun"],
-             verts=96, bev=0.00015)
-    for i, (deg, lab) in enumerate(marks):
-        tx, ty = polar(tip * 1.12, deg)
-        box(f"{name}_m{i}", r * 0.1, r * 0.4, 0.00008, x + tx, y + ty, 0.00004,
-            M["silk"], rot=-math.radians(deg))
-        lx, ly = polar(tip * 1.12 + r * 0.75, deg)
-        text(lab, x + lx, y + ly, SILK * 0.85, M["silk"])
-    text(label, x, y - r * 2.3, SILK, M["silk"])
+    if HARDWARE:
+        loft(f"{name}_corps", outline, knob_rings(r, h, flare=1.14), x, y, 0, M["grip"],
+             rot_deg=pointer_deg)
+        ix, iy = polar(r * 1.35, pointer_deg)
+        box(f"{name}_trait", r * 0.16, r * 1.3, 0.0003, x + ix, y + iy, h + 0.0001,
+            M["index"], rot=-math.radians(pointer_deg))
+        spun_cap(f"{name}_capuchon", r * 0.7, h - 0.0002, x, y)
+    if PRINT:
+        for i, (deg, lab) in enumerate(marks):
+            tx, ty = polar(tip * 1.12, deg)
+            box(f"{name}_m{i}", r * 0.1, r * 0.4, 0.00008, x + tx, y + ty, 0.00004,
+                M["silk"], rot=-math.radians(deg))
+            lx, ly = polar(tip * 1.12 + r * 0.75, deg)
+            text(lab, x + lx, y + ly, SILK * 0.85, M["silk"])
+        text(label, x, y - r * 2.3, SILK, M["silk"])
+
 
 
 def hex_nut(name, x, y, r, h, mat):
@@ -494,6 +602,7 @@ def hex_nut(name, x, y, r, h, mat):
 
 def jack(name, x, y, label, output=False):
     """Jack 3,5 mm à écrou ; libellé SOUS le jack, sorties en cartouche inversé."""
+    CONTROLS.append((name, "jack", x, y, {"output": output, "label": label}))
     hex_nut(f"{name}_ecrou", x, y, 0.0063, 0.0016, M["nickel"])
     cylinder(f"{name}_fut", 0.0045, 0.0036, 0.0016, x, y, M["nickel"], bev=0.0003)
     cylinder(f"{name}_trou", 0.0021, 0.0001, 0.0052, x, y, M["hole"], verts=48)
@@ -511,76 +620,91 @@ def jack(name, x, y, label, output=False):
 
 def toggle(name, x, y, pos, positions, label, spread=0.012, small=0.8):
     """Inverseur horizontal à levier métal et bout blanc ; pos = 0 (gauche), 1, 2."""
-    hex_nut(f"{name}_ecrou", x, y, 0.0068, 0.0016, M["nickel"])
-    cylinder(f"{name}_canon", 0.004, 0.005, 0.0016, x, y, M["chrome"], bev=0.0002)
+    CONTROLS.append((name, "toggle", x, y, {"positions": list(positions), "default": pos}))
     n = len(positions)
-    tilt = math.radians((-40, 0, 40)[pos] if n == 3 else (-40, 40)[pos])
-    L = 0.014
-    base_z = 0.0066
-    bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=0.0016, radius2=0.0013, depth=L)
-    lever = bpy.context.object
-    lever.rotation_euler.y = tilt
-    lever.location = (x + math.sin(tilt) * L / 2, y, base_z + math.cos(tilt) * L / 2)
-    smooth(lever)
-    link(lever, M["chrome"])
-    tip_x, tip_z = x + math.sin(tilt) * L, base_z + math.cos(tilt) * L
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.0025, depth=0.006,
-                                        location=(tip_x + math.sin(tilt) * 0.0026, y,
-                                                  tip_z + math.cos(tilt) * 0.0026))
-    tip = bpy.context.object
-    tip.rotation_euler.y = tilt
-    bevel(tip, 0.0007, segs=3, angle=1.0)
-    smooth(tip)
-    link(tip, M["index"])
-    xs = (-spread, 0, spread) if n == 3 else (-spread * 0.75, spread * 0.75)
-    for dx, lab in zip(xs, positions):
-        text(lab, x + dx, y - 0.0095, SILK * small, M["silk"])
-    text(label, x, y - 0.0155, SILK, M["silk"])
+    if HARDWARE:
+        hex_nut(f"{name}_ecrou", x, y, 0.0068, 0.0016, M["nickel"])
+        cylinder(f"{name}_canon", 0.004, 0.005, 0.0016, x, y, M["chrome"], bev=0.0002)
+        tilt = math.radians((-40, 0, 40)[pos] if n == 3 else (-40, 40)[pos])
+        L = 0.014
+        base_z = 0.0066
+        bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=0.0016, radius2=0.0013, depth=L)
+        lever = bpy.context.object
+        lever.rotation_euler.y = tilt
+        lever.location = (x + math.sin(tilt) * L / 2, y, base_z + math.cos(tilt) * L / 2)
+        smooth(lever)
+        link(lever, M["chrome"])
+        tip_x, tip_z = x + math.sin(tilt) * L, base_z + math.cos(tilt) * L
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.0025, depth=0.006,
+                                            location=(tip_x + math.sin(tilt) * 0.0026, y,
+                                                      tip_z + math.cos(tilt) * 0.0026))
+        tip = bpy.context.object
+        tip.rotation_euler.y = tilt
+        bevel(tip, 0.0007, segs=3, angle=1.0)
+        smooth(tip)
+        link(tip, M["index"])
+    if PRINT:
+        xs = (-spread, 0, spread) if n == 3 else (-spread * 0.75, spread * 0.75)
+        for dx, lab in zip(xs, positions):
+            text(lab, x + dx, y - 0.0095, SILK * small, M["silk"])
+        text(label, x, y - 0.0155, SILK, M["silk"])
+
 
 
 def red_button(name, x, y, label, lit=True, size=0.024):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, 0.0032))
-    b = bpy.context.object
-    b.name = name
-    b.scale = (size, size, 0.008)
-    bevel(b, 0.0022, segs=4, angle=1.0)
-    smooth(b)
-    link(b, M["red_on"] if lit else M["red_off"])
-    box(f"{name}_collerette", size * 1.22, size * 1.22, 0.0008, x, y, 0.0004, M["plastic"])
-    text(label, x, y - size - 0.004, SILK, M["silk"])
+    CONTROLS.append((name, "button", x, y, {"lit": lit}))
+    if HARDWARE:
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, 0.0032))
+        b = bpy.context.object
+        b.name = name
+        b.scale = (size, size, 0.008)
+        bevel(b, 0.0022, segs=4, angle=1.0)
+        smooth(b)
+        link(b, M["red_on"] if lit else M["red_off"])
+        box(f"{name}_collerette", size * 1.22, size * 1.22, 0.0008, x, y, 0.0004, M["plastic"])
+    if PRINT:
+        text(label, x, y - size - 0.004, SILK, M["silk"])
 
 
 def led(name, x, y, on=True):
-    cylinder(f"{name}_bague", 0.0024, 0.0006, 0, x, y, M["chrome"], verts=48, bev=0.0002)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.0018,
-                                         location=(x, y, 0.0005))
-    d = bpy.context.object
-    d.scale.z = 0.7
-    smooth(d)
-    link(d, M["red_led"] if on else M["red_off"])
+    CONTROLS.append((name, "led", x, y, {}))
+    if HARDWARE:
+        cylinder(f"{name}_bague", 0.0024, 0.0006, 0, x, y, M["chrome"], verts=48, bev=0.0002)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.0018,
+                                             location=(x, y, 0.0005))
+        d = bpy.context.object
+        d.scale.z = 0.7
+        smooth(d)
+        link(d, M["red_led"] if on else M["red_off"])
+
 
 
 def fader(name, x, y_top, y_bot, value, label):
     """Fader vertical SUSTAIN : fente, longues graduations, capuchon noir à trait blanc."""
+    CONTROLS.append((name, "fader", x, (y_top + y_bot) / 2,
+                     {"top_y": y_top, "bottom_y": y_bot, "default": value}))
     length = y_top - y_bot
     y = (y_top + y_bot) / 2
-    box(f"{name}_fente", 0.004, length, 0.0003, x, y, 0.00006, M["hole"])
-    for i in range(21):
-        ty = y_bot + length * i / 20
-        w = 0.016 if i % 5 == 0 else 0.010
-        for side in (-1, 1):
-            box(f"{name}_grad{i}{side}", w, 0.0004, 0.00008,
-                x + side * (0.003 + w / 2), ty, 0.00004, M["silk"])
-    cy = y_bot + length * value
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, cy, 0.0045))
-    cap = bpy.context.object
-    cap.name = f"{name}_capuchon"
-    cap.scale = (0.034, 0.013, 0.012)
-    bevel(cap, 0.0011, segs=3, angle=1.0)
-    smooth(cap)
-    link(cap, M["plastic"])
-    box(f"{name}_trait", 0.034, 0.0012, 0.0002, x, cy, 0.0121, M["index"])
-    text(label, x, y_bot - 0.010, SILK, M["silk"])
+    if PRINT:
+        box(f"{name}_fente", 0.004, length, 0.0003, x, y, 0.00006, M["hole"])
+        for i in range(21):
+            ty = y_bot + length * i / 20
+            w = 0.016 if i % 5 == 0 else 0.010
+            for side in (-1, 1):
+                box(f"{name}_grad{i}{side}", w, 0.0004, 0.00008,
+                    x + side * (0.003 + w / 2), ty, 0.00004, M["silk"])
+    if HARDWARE:
+        cy = y_bot + length * value
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, cy, 0.0045))
+        cap = bpy.context.object
+        cap.name = f"{name}_capuchon"
+        cap.scale = (0.034, 0.013, 0.012)
+        bevel(cap, 0.0011, segs=3, angle=1.0)
+        smooth(cap)
+        link(cap, M["plastic"])
+        box(f"{name}_trait", 0.034, 0.0012, 0.0002, x, cy, 0.0121, M["index"])
+    if PRINT:
+        text(label, x, y_bot - 0.010, SILK, M["silk"])
 
 
 def silk_line(name, x0, y0, x1, y1, w=0.0005):
@@ -785,8 +909,6 @@ M["frame"] = principled("liseret", (0.42, 0.42, 0.41), rough=0.6)
 M["spun"] = spun_alu()
 M["red_off"] = principled("rouge_eteint", (0.28, 0.02, 0.015), rough=0.25, coat=0.5)
 
-frame_w, (cam_x, cam_y) = build_full() if LAYOUT == "full" else build_knobs()
-k = frame_w / 0.34  # les lumières suivent la taille du cadre
 
 
 # ---------------------------------------------------------------- lumière studio chaude
@@ -805,62 +927,74 @@ def area(name, loc, size, power, color, target=(0, 0, 0)):
     return obj
 
 
-def scaled(v):
-    return tuple(c * k for c in v)
+def setup_studio(k, center=(0.0, 0.0)):
+    """Lumière chaude du haut gauche + reflet doux + contre-jour froid. `k` = taille
+    du cadre / 0,34 m ; `center` décale l'éclairage sur l'objet filmé."""
+    cx, cy = center
+
+    def at(v):
+        return (cx + v[0] * k, cy + v[1] * k, v[2] * k)
+
+    tgt = (cx, cy, 0)
+    area("key_chaude", at((-0.32, 0.30, 0.34)), (0.30 * k, 0.30 * k), 3.5 * k * k,
+         (1.0, 0.80, 0.60), tgt)
+    area("reflet_chaud", at((-0.08, 0.10, 0.85)), (0.70 * k, 0.40 * k),
+         (2.6 if PANEL == "alu" else 1.5) * k * k, (1.0, 0.88, 0.74), tgt)
+    area("fill_froid", at((0.40, -0.25, 0.40)), (0.30 * k, 0.30 * k), 0.35 * k * k,
+         (0.75, 0.85, 1.0), tgt)
+    world = bpy.data.worlds.new("monde")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.008, 0.007, 0.006, 1)
+    scene.world = world
 
 
-area("key_chaude", scaled((-0.32, 0.30, 0.34)), scaled((0.30, 0.30)), 3.5 * k * k,
-     (1.0, 0.80, 0.60))
-area("reflet_chaud", scaled((-0.08, 0.10, 0.85)), scaled((0.70, 0.40)),
-     (2.6 if PANEL == "alu" else 1.5) * k * k, (1.0, 0.88, 0.74))
-area("fill_froid", scaled((0.40, -0.25, 0.40)), scaled((0.30, 0.30)), 0.35 * k * k,
-     (0.75, 0.85, 1.0))
+def setup_render(samples, res_x, res_y):
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x, scene.render.resolution_y = res_x, res_y
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    try:
+        scene.view_settings.view_transform = "AgX"
+        scene.view_settings.look = "AgX - Medium High Contrast"
+    except TypeError:
+        scene.view_settings.view_transform = "Filmic"
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "METAL"
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = True
+        scene.cycles.device = "GPU"
+    except Exception as e:  # pas de GPU : rendu CPU
+        print("GPU indisponible :", e)
 
-world = bpy.data.worlds.new("monde")
-world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.008, 0.007, 0.006, 1)
-scene.world = world
 
-# ---------------------------------------------------------------- caméra de face
-cam_data = bpy.data.cameras.new("cam")
-cam_data.lens = 85
-cam_data.sensor_width = 36
-cam_data.sensor_fit = "HORIZONTAL"
-cam = bpy.data.objects.new("cam", cam_data)
-bpy.context.collection.objects.link(cam)
-dist = frame_w * 85 / 36 * 1.04 + 0.005
-cam.location = (cam_x, cam_y - dist * math.sin(TILT), dist * math.cos(TILT))
-cam.rotation_euler = (TILT, 0, 0)
-scene.camera = cam
+def main():
+    frame_w, (cam_x, cam_y) = build_full() if LAYOUT == "full" else build_knobs()
+    setup_studio(frame_w / 0.34)
+    cam_data = bpy.data.cameras.new("cam")
+    cam_data.lens = 85
+    cam_data.sensor_width = 36
+    cam_data.sensor_fit = "HORIZONTAL"
+    cam = bpy.data.objects.new("cam", cam_data)
+    bpy.context.collection.objects.link(cam)
+    dist = frame_w * 85 / 36 * 1.04 + 0.005
+    cam.location = (cam_x, cam_y - dist * math.sin(TILT), dist * math.cos(TILT))
+    cam.rotation_euler = (TILT, 0, 0)
+    scene.camera = cam
+    res = (3000, 1100) if LAYOUT == "full" else (3200, 2000)
+    samples = 1024 if LAYOUT == "knobs" else 128
+    setup_render(64 if PREVIEW else samples, *res)
+    if PREVIEW:
+        scene.render.resolution_percentage = 50
+    out = "render_preview.png" if PREVIEW else f"render_{LAYOUT}_{PANEL}.png"
+    scene.render.filepath = os.path.join(HERE, out)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, f"scene_{LAYOUT}.blend"))
+    bpy.ops.render.render(write_still=True)
+    print("RENDU OK ->", scene.render.filepath)
 
-# ---------------------------------------------------------------- rendu
-scene.render.engine = "CYCLES"
-scene.cycles.samples = 48 if PREVIEW else 384
-scene.cycles.use_denoising = True
-if LAYOUT == "full":
-    scene.render.resolution_x, scene.render.resolution_y = 3000, 1100
-else:
-    scene.render.resolution_x, scene.render.resolution_y = 1600, 1000
-scene.render.resolution_percentage = 50 if PREVIEW else 100
-try:
-    scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Medium High Contrast"
-except TypeError:
-    scene.view_settings.view_transform = "Filmic"
 
-try:
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "METAL"
-    prefs.get_devices()
-    for d in prefs.devices:
-        d.use = True
-    scene.cycles.device = "GPU"
-except Exception as e:  # pas de GPU : rendu CPU
-    print("GPU indisponible :", e)
-
-out = "render_preview.png" if PREVIEW else f"render_{LAYOUT}_{PANEL}.png"
-scene.render.filepath = os.path.join(HERE, out)
-scene.render.image_settings.file_format = "PNG"
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, f"scene_{LAYOUT}.blend"))
-bpy.ops.render.render(write_still=True)
-print("RENDU OK ->", scene.render.filepath)
+if __name__ == "__main__":
+    main()

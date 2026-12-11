@@ -1,0 +1,809 @@
+{
+ "repere": "pixels UI @1x de Source/UI/Panel.cpp (baseWidth 1200 × baseHeight 580) ; x, y = centre de la commande ; dessiner l'image du filmstrip centrée dessus",
+ "panel_bg": {
+  "file": "panel_bg@1x.png",
+  "x": 10.0,
+  "y": 10.0,
+  "w": 1180,
+  "h": 405
+ },
+ "strips": {
+  "knob": {
+   "file": "knob@1x.png",
+   "frames": 128,
+   "frame_px_1x": 69,
+   "frame_px_2x": 138,
+   "frame_mm": 48,
+   "sweep_deg": [
+    -150,
+    150
+   ]
+  },
+  "knob_big": {
+   "file": "knob_big@1x.png",
+   "frames": 128,
+   "frame_px_1x": 96,
+   "frame_px_2x": 192,
+   "frame_mm": 66,
+   "sweep_deg": [
+    -150,
+    150
+   ]
+  },
+  "selector": {
+   "file": "selector@1x.png",
+   "frames": 61,
+   "frame_px_1x": 58,
+   "frame_px_2x": 116,
+   "frame_mm": 40,
+   "sweep_deg": [
+    -60,
+    60
+   ]
+  },
+  "toggle": {
+   "file": "toggle@1x.png",
+   "frames": 3,
+   "frame_px_1x": 58,
+   "frame_px_2x": 116,
+   "frame_mm": 40,
+   "order": [
+    "gauche",
+    "centre",
+    "droite"
+   ]
+  },
+  "button": {
+   "file": "button@1x.png",
+   "frames": 2,
+   "frame_px_1x": 58,
+   "frame_px_2x": 116,
+   "frame_mm": 40,
+   "order": [
+    "éteint",
+    "allumé"
+   ]
+  },
+  "led": {
+   "file": "led@1x.png",
+   "frames": 2,
+   "frame_px_1x": 12,
+   "frame_px_2x": 24,
+   "frame_mm": 8.3,
+   "order": [
+    "éteinte",
+    "allumée"
+   ]
+  },
+  "fader_cap": {
+   "file": "fader_cap@1x.png",
+   "frames": 1,
+   "frame_px_1x": 58,
+   "frame_px_2x": 116,
+   "frame_mm": 40
+  }
+ },
+ "controls": [
+  {
+   "name": "j_kb_out",
+   "type": "jack",
+   "x": 71.53,
+   "y": 46.2,
+   "strip": null,
+   "output": true,
+   "label": "KB OUT"
+  },
+  {
+   "name": "j_gate",
+   "type": "jack",
+   "x": 49.82,
+   "y": 80.94,
+   "strip": null,
+   "output": true,
+   "label": "GATE OUT"
+  },
+  {
+   "name": "j_vel",
+   "type": "jack",
+   "x": 98.32,
+   "y": 80.94,
+   "strip": null,
+   "output": true,
+   "label": "KB VEL OUT"
+  },
+  {
+   "name": "k_arp_rate",
+   "type": "knob",
+   "x": 67.91,
+   "y": 140.31,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -60,
+   "bipolar": false
+  },
+  {
+   "name": "led_arp",
+   "type": "led",
+   "x": 74.43,
+   "y": 180.85,
+   "strip": "led"
+  },
+  {
+   "name": "t_mode",
+   "type": "toggle",
+   "x": 69.36,
+   "y": 211.98,
+   "strip": "toggle",
+   "positions": [
+    "ARP",
+    "SEQ",
+    "REC"
+   ],
+   "default": 0
+  },
+  {
+   "name": "t_dir",
+   "type": "toggle",
+   "x": 69.36,
+   "y": 262.65,
+   "strip": "toggle",
+   "positions": [
+    "ORDER",
+    "FWD/BWD",
+    "RND"
+   ],
+   "default": 0
+  },
+  {
+   "name": "t_octseq",
+   "type": "toggle",
+   "x": 69.36,
+   "y": 314.77,
+   "strip": "toggle",
+   "positions": [
+    "1",
+    "2",
+    "3"
+   ],
+   "default": 0
+  },
+  {
+   "name": "j_rate_in",
+   "type": "jack",
+   "x": 148.99,
+   "y": 46.2,
+   "strip": null,
+   "output": false,
+   "label": "RATE IN"
+  },
+  {
+   "name": "j_lfo_out",
+   "type": "jack",
+   "x": 288.71,
+   "y": 46.2,
+   "strip": null,
+   "output": true,
+   "label": "WAVE OUT"
+  },
+  {
+   "name": "j_sync_in",
+   "type": "jack",
+   "x": 196.77,
+   "y": 80.94,
+   "strip": null,
+   "output": false,
+   "label": "SYNC IN"
+  },
+  {
+   "name": "j_sh_out",
+   "type": "jack",
+   "x": 235.87,
+   "y": 80.94,
+   "strip": null,
+   "output": true,
+   "label": "S/H OUT"
+  },
+  {
+   "name": "k_lfo_rate",
+   "type": "knob",
+   "x": 212.7,
+   "y": 140.31,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -60,
+   "bipolar": false
+  },
+  {
+   "name": "led_rate",
+   "type": "led",
+   "x": 220.66,
+   "y": 180.85,
+   "strip": "led"
+  },
+  {
+   "name": "k_pitch_amt",
+   "type": "knob",
+   "x": 167.82,
+   "y": 223.56,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -60,
+   "bipolar": false
+  },
+  {
+   "name": "k_cutoff_amt",
+   "type": "knob",
+   "x": 257.58,
+   "y": 223.56,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -60,
+   "bipolar": false
+  },
+  {
+   "name": "k_pw_amt",
+   "type": "knob",
+   "x": 167.82,
+   "y": 308.26,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -60,
+   "bipolar": false
+  },
+  {
+   "name": "s_lfo_wave",
+   "type": "selector",
+   "x": 259.75,
+   "y": 308.26,
+   "strip": "selector",
+   "positions_deg": [
+    -55,
+    -18,
+    18,
+    55
+   ],
+   "labels": [
+    "SIN",
+    "SAW",
+    "RAMP",
+    "SQR"
+   ],
+   "default_deg": -15
+  },
+  {
+   "name": "j_osc1_out",
+   "type": "jack",
+   "x": 364.72,
+   "y": 46.2,
+   "strip": null,
+   "output": true,
+   "label": "WAVE OUT"
+  },
+  {
+   "name": "j_osc1_pitch",
+   "type": "jack",
+   "x": 339.39,
+   "y": 80.94,
+   "strip": null,
+   "output": false,
+   "label": "PITCH IN"
+  },
+  {
+   "name": "j_pwm",
+   "type": "jack",
+   "x": 387.89,
+   "y": 80.94,
+   "strip": null,
+   "output": false,
+   "label": "PWM IN"
+  },
+  {
+   "name": "j_osc2_out",
+   "type": "jack",
+   "x": 455.21,
+   "y": 46.2,
+   "strip": null,
+   "output": true,
+   "label": "WAVE OUT"
+  },
+  {
+   "name": "j_osc2_pitch",
+   "type": "jack",
+   "x": 428.43,
+   "y": 80.94,
+   "strip": null,
+   "output": false,
+   "label": "PITCH IN"
+  },
+  {
+   "name": "j_linfm",
+   "type": "jack",
+   "x": 479.1,
+   "y": 80.94,
+   "strip": null,
+   "output": false,
+   "label": "LIN FM IN"
+  },
+  {
+   "name": "s_osc1_oct",
+   "type": "selector",
+   "x": 360.38,
+   "y": 141.75,
+   "strip": "selector",
+   "positions_deg": [
+    -50,
+    -17,
+    17,
+    50
+   ],
+   "labels": [
+    "32'",
+    "16'",
+    "8'",
+    "4'"
+   ],
+   "default_deg": 50
+  },
+  {
+   "name": "s_osc2_oct",
+   "type": "selector",
+   "x": 453.04,
+   "y": 141.75,
+   "strip": "selector",
+   "positions_deg": [
+    -50,
+    -17,
+    17,
+    50
+   ],
+   "labels": [
+    "16'",
+    "8'",
+    "4'",
+    "2'"
+   ],
+   "default_deg": 50
+  },
+  {
+   "name": "b_sync",
+   "type": "button",
+   "x": 366.17,
+   "y": 225.73,
+   "strip": "button",
+   "lit": true
+  },
+  {
+   "name": "k_osc2_freq",
+   "type": "knob",
+   "x": 453.04,
+   "y": 225.73,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": 25,
+   "bipolar": true
+  },
+  {
+   "name": "s_osc1_wave",
+   "type": "selector",
+   "x": 366.17,
+   "y": 308.26,
+   "strip": "selector",
+   "positions_deg": [
+    -50,
+    -17,
+    17,
+    50
+   ],
+   "labels": [
+    "TRI",
+    "SAW",
+    "SQR",
+    "PLS"
+   ],
+   "default_deg": 17
+  },
+  {
+   "name": "s_osc2_wave",
+   "type": "selector",
+   "x": 457.39,
+   "y": 308.26,
+   "strip": "selector",
+   "positions_deg": [
+    -50,
+    -17,
+    17,
+    50
+   ],
+   "labels": [
+    "TRI",
+    "SAW",
+    "SQR",
+    "PLS"
+   ],
+   "default_deg": -17
+  },
+  {
+   "name": "j_mix_osc1",
+   "type": "jack",
+   "x": 528.33,
+   "y": 46.2,
+   "strip": null,
+   "output": false,
+   "label": "OSC 1 IN"
+  },
+  {
+   "name": "j_mix_osc2",
+   "type": "jack",
+   "x": 577.56,
+   "y": 46.2,
+   "strip": null,
+   "output": false,
+   "label": "OSC 2 IN"
+  },
+  {
+   "name": "j_noise",
+   "type": "jack",
+   "x": 528.33,
+   "y": 80.94,
+   "strip": null,
+   "output": false,
+   "label": "NOISE IN"
+  },
+  {
+   "name": "j_mix_out",
+   "type": "jack",
+   "x": 577.56,
+   "y": 80.94,
+   "strip": null,
+   "output": true,
+   "label": "OUTPUT"
+  },
+  {
+   "name": "k_mix1",
+   "type": "knob",
+   "x": 552.94,
+   "y": 140.31,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": 30,
+   "bipolar": false
+  },
+  {
+   "name": "k_mix2",
+   "type": "knob",
+   "x": 552.94,
+   "y": 224.28,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": 30,
+   "bipolar": false
+  },
+  {
+   "name": "k_noise",
+   "type": "knob",
+   "x": 552.94,
+   "y": 308.26,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -150,
+   "bipolar": false
+  },
+  {
+   "name": "j_mult0",
+   "type": "jack",
+   "x": 629.68,
+   "y": 44.75,
+   "strip": null,
+   "output": false,
+   "label": ""
+  },
+  {
+   "name": "j_mult1",
+   "type": "jack",
+   "x": 678.91,
+   "y": 44.75,
+   "strip": null,
+   "output": false,
+   "label": ""
+  },
+  {
+   "name": "j_mult2",
+   "type": "jack",
+   "x": 629.68,
+   "y": 78.05,
+   "strip": null,
+   "output": false,
+   "label": ""
+  },
+  {
+   "name": "j_mult3",
+   "type": "jack",
+   "x": 678.91,
+   "y": 78.05,
+   "strip": null,
+   "output": false,
+   "label": ""
+  },
+  {
+   "name": "k_hpf",
+   "type": "knob",
+   "x": 655.74,
+   "y": 143.2,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -60,
+   "bipolar": false
+  },
+  {
+   "name": "j_hpf_in",
+   "type": "jack",
+   "x": 629.68,
+   "y": 196.77,
+   "strip": null,
+   "output": false,
+   "label": "INPUT"
+  },
+  {
+   "name": "j_hpf_out",
+   "type": "jack",
+   "x": 678.91,
+   "y": 196.77,
+   "strip": null,
+   "output": true,
+   "label": "OUTPUT"
+  },
+  {
+   "name": "k_att",
+   "type": "knob",
+   "x": 655.74,
+   "y": 266.27,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": 0,
+   "bipolar": true
+  },
+  {
+   "name": "j_att_in",
+   "type": "jack",
+   "x": 629.68,
+   "y": 321.29,
+   "strip": null,
+   "output": false,
+   "label": "INPUT"
+  },
+  {
+   "name": "j_att_out",
+   "type": "jack",
+   "x": 678.91,
+   "y": 321.29,
+   "strip": null,
+   "output": true,
+   "label": "OUTPUT"
+  },
+  {
+   "name": "j_filter_in",
+   "type": "jack",
+   "x": 731.03,
+   "y": 44.75,
+   "strip": null,
+   "output": false,
+   "label": "INPUT"
+  },
+  {
+   "name": "j_filter_out",
+   "type": "jack",
+   "x": 868.58,
+   "y": 44.75,
+   "strip": null,
+   "output": true,
+   "label": "OUTPUT"
+  },
+  {
+   "name": "j_envamt_in",
+   "type": "jack",
+   "x": 777.36,
+   "y": 79.5,
+   "strip": null,
+   "output": false,
+   "label": "ENV AMT IN"
+  },
+  {
+   "name": "j_cutoff_in",
+   "type": "jack",
+   "x": 832.38,
+   "y": 79.5,
+   "strip": null,
+   "output": false,
+   "label": "CUTOFF IN"
+  },
+  {
+   "name": "k_cutoff",
+   "type": "knob",
+   "x": 801.98,
+   "y": 140.31,
+   "strip": "knob_big",
+   "radius_mm": 15.8,
+   "sweep_deg": 150,
+   "default_deg": 40,
+   "bipolar": false
+  },
+  {
+   "name": "t_kbd",
+   "type": "toggle",
+   "x": 797.63,
+   "y": 230.07,
+   "strip": "toggle",
+   "positions": [
+    "1:2",
+    "OFF",
+    "1:1"
+   ],
+   "default": 1
+  },
+  {
+   "name": "k_envamt",
+   "type": "knob",
+   "x": 758.54,
+   "y": 309.71,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": 40,
+   "bipolar": true
+  },
+  {
+   "name": "k_res",
+   "type": "knob",
+   "x": 849.75,
+   "y": 309.71,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -60,
+   "bipolar": false
+  },
+  {
+   "name": "j_trig",
+   "type": "jack",
+   "x": 991.64,
+   "y": 44.75,
+   "strip": null,
+   "output": false,
+   "label": "TRIGGER IN"
+  },
+  {
+   "name": "j_env_pos",
+   "type": "jack",
+   "x": 945.31,
+   "y": 79.5,
+   "strip": null,
+   "output": true,
+   "label": "+ ENV OUT"
+  },
+  {
+   "name": "j_env_neg",
+   "type": "jack",
+   "x": 1036.53,
+   "y": 79.5,
+   "strip": null,
+   "output": true,
+   "label": "- ENV OUT"
+  },
+  {
+   "name": "k_attack",
+   "type": "knob",
+   "x": 951.1,
+   "y": 140.31,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -120,
+   "bipolar": false
+  },
+  {
+   "name": "k_decay",
+   "type": "knob",
+   "x": 951.1,
+   "y": 224.28,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -40,
+   "bipolar": false
+  },
+  {
+   "name": "k_release",
+   "type": "knob",
+   "x": 951.1,
+   "y": 306.81,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -80,
+   "bipolar": false
+  },
+  {
+   "name": "f_sustain",
+   "type": "fader",
+   "x": 1035.08,
+   "y": 217.77,
+   "strip": "fader_cap",
+   "top_y": 147.55,
+   "bottom_y": 287.99,
+   "default": 0.05
+  },
+  {
+   "name": "j_vca_amt",
+   "type": "jack",
+   "x": 1139.33,
+   "y": 44.75,
+   "strip": null,
+   "output": false,
+   "label": "VCA AMT IN"
+  },
+  {
+   "name": "j_vca_in",
+   "type": "jack",
+   "x": 1114.71,
+   "y": 79.5,
+   "strip": null,
+   "output": false,
+   "label": "VCA IN"
+  },
+  {
+   "name": "j_rev_in",
+   "type": "jack",
+   "x": 1162.49,
+   "y": 79.5,
+   "strip": null,
+   "output": false,
+   "label": "REVERB IN"
+  },
+  {
+   "name": "k_volume",
+   "type": "knob",
+   "x": 1139.33,
+   "y": 140.31,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": 60,
+   "bipolar": false
+  },
+  {
+   "name": "t_vca",
+   "type": "toggle",
+   "x": 1139.33,
+   "y": 211.25,
+   "strip": "toggle",
+   "positions": [
+    "ENV",
+    "KB RLS",
+    "DRONE"
+   ],
+   "default": 0
+  },
+  {
+   "name": "k_mix",
+   "type": "knob",
+   "x": 1139.33,
+   "y": 305.36,
+   "strip": "knob",
+   "radius_mm": 10.8,
+   "sweep_deg": 150,
+   "default_deg": -20,
+   "bipolar": false
+  }
+ ]
+}

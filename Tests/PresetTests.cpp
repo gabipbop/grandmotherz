@@ -304,7 +304,8 @@ TEST_CASE("Presets : chaque preset d'usine sonne, sans clip ni silence", "[prese
         const double rms = std::sqrt(energy / static_cast<double>(out.audio.size()));
         INFO("crête " << peak << ", RMS " << rms);
         REQUIRE(peak < 0.89f); // sous le coude de l'écrêtage doux de sécurité (−1 dBFS)
-        // Pas de silence : crête au-dessus de −30 dBFS, RMS au-dessus de −46 dBFS (un tom ou un pluck retombe vite).
+        // Pas de silence : crête au-dessus de −30 dBFS, RMS au-dessus de −46 dBFS (un tom ou un pluck retombe
+        // vite).
         REQUIRE(peak > 0.0316f);
         REQUIRE(rms > 0.005);
         p.getState().getParameter(gmz::params::arpPlay)->setValueNotifyingHost(0.0f);
