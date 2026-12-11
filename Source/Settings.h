@@ -29,6 +29,10 @@ struct GlobalSettings
     EngineSettings engine;
     ArpSeqSettings arp;
     MidiSettings midi;
+#if defined(_WIN32)
+    int oversampling = 2; // 2, 4 ou 8 ; ×2 par défaut sous Windows (PC modestes)
+#else
     int oversampling = 4; // 2, 4 ou 8
+#endif
 };
 } // namespace gmz

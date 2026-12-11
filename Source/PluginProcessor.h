@@ -122,7 +122,7 @@ private:
     gmz::GlobalSettings sharedSettings;
     std::atomic<bool> settingsToLoad{false};
     gmz::MidiSettings midiSettings; // copie du thread audio
-    int osFactor = 4;
+    int osFactor = gmz::GlobalSettings{}.oversampling;
     std::atomic<float> uiPitchWheel{0.0f}, uiModWheel{0.0f};
     std::atomic<bool> uiArpLed{false}, uiLfoLed{false};
     double preparedRate = 0.0; // fréquence de base reçue par prepareToPlay (0 : pas encore préparé)

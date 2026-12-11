@@ -12,7 +12,7 @@ option(GMZ_WARNINGS_AS_ERRORS "Traite les warnings comme des erreurs" OFF)
 option(GMZ_SANITIZE "AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 option(GMZ_COPY_PLUGINS "Copie les plugins dans ~/Library/Audio/Plug-Ins après le build" OFF)
 
-if(GMZ_SANITIZE)
+if(GMZ_SANITIZE AND NOT MSVC)
     add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
 endif()
@@ -26,10 +26,22 @@ set(GMZ_MANUFACTURER_CODE "Rwps")
 set(GMZ_PLUGIN_CODE "Gmtz")
 set(GMZ_BUNDLE_ID "com.rawpowastudio.grandmotherz")
 
+# AU seulement sur Mac ; ailleurs (Windows) : VST3 et Standalone.
+if(APPLE)
+    set(GMZ_FORMATS VST3 AU Standalone)
+else()
+    set(GMZ_FORMATS VST3 Standalone)
+    set(GMZ_COPY_PLUGINS OFF)
+endif()
+
 add_library(gmz_warnings INTERFACE)
-target_compile_options(gmz_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
-if(GMZ_WARNINGS_AS_ERRORS)
-    target_compile_options(gmz_warnings INTERFACE -Werror)
+if(MSVC)
+    target_compile_options(gmz_warnings INTERFACE /W4)
+else()
+    target_compile_options(gmz_warnings INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    if(GMZ_WARNINGS_AS_ERRORS)
+        target_compile_options(gmz_warnings INTERFACE -Werror)
+    endif()
 endif()
 
 include(FetchContent)
@@ -71,7 +83,7 @@ juce_add_plugin(Grandmotherz
     PLUGIN_MANUFACTURER_CODE "${GMZ_MANUFACTURER_CODE}"
     PLUGIN_CODE "${GMZ_PLUGIN_CODE}"
     VERSION "${PROJECT_VERSION}"
-    FORMATS VST3 AU Standalone
+    FORMATS ${GMZ_FORMATS}
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT TRUE
