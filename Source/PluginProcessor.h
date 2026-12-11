@@ -3,12 +3,14 @@
 #include "Engine/Engine.h"
 #include "Engine/OutputStage.h"
 #include "Patch/PatchBay.h"
+#include "Presets/PresetManager.h"
 #include "Sequencer/ArpSeq.h"
+#include "Settings.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
-class GrandmotherzProcessor final : public juce::AudioProcessor
+class GrandmotherzProcessor final : public juce::AudioProcessor, public gmz::PresetTarget
 {
 public:
     GrandmotherzProcessor();
@@ -29,10 +31,11 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 3.0; } // reverb à ressort
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram(int) override {}
-    const juce::String getProgramName(int) override { return {}; }
+    // Programmes de l'hôte = presets d'usine (le 0 est « Init », le son par défaut).
+    int getNumPrograms() override { return presets.numFactory(); }
+    int getCurrentProgram() override { return std::max(0, presets.currentFactory()); }
+    void setCurrentProgram(int index) override { presets.loadFactory(index); }
+    const juce::String getProgramName(int index) override { return presets.factoryName(index); }
     void changeProgramName(int, const juce::String&) override {}
 
     void getStateInformation(juce::MemoryBlock& destData) override;
@@ -43,7 +46,18 @@ public:
     const gmz::Engine& getEngine() const noexcept { return engine; }
     const gmz::ArpSeq& getArpSeq() const noexcept { return arpSeq; }
 
-    static constexpr int oversamplingFactor = 4;
+    // Suréchantillonnage en cours (réglage global ×2, ×4 ou ×8).
+    int getOversamplingFactor() const noexcept { return osFactor; }
+
+    // Réglages globaux (§14). Message thread ; passés au thread audio au début du bloc suivant. Changer le
+    // suréchantillonnage relance prepareToPlay (traitement suspendu le temps de l'échange).
+    void setGlobalSettings(const gmz::GlobalSettings& s);
+    gmz::GlobalSettings getGlobalSettings() const;
+
+    // Presets (son seulement : paramètres, câbles, séquences).
+    gmz::PresetManager& getPresets() noexcept { return presets; }
+    juce::ValueTree capturePreset() override;
+    void applyPreset(const juce::ValueTree& preset) override;
 
     // Patch bay (§13). Appels depuis le message thread (UI, state, rendus) : chaque changement envoie une
     // copie de la topologie au thread audio par une FIFO, appliquée au début du bloc suivant.
@@ -53,11 +67,20 @@ public:
     void clearPatch();
     void setPatch(const gmz::PatchBay& p);
     gmz::PatchBay getPatch() const;
-    // Réglages globaux de l'ARP / SEQ (menu en phase 8). Hors lecture seulement (rendus, tests).
-    void setArpSettings(const gmz::ArpSeqSettings& s) noexcept { arpSeq.setSettings(s); }
+    // Raccourci : réglages globaux de l'ARP / SEQ seulement (rendus, tests).
+    void setArpSettings(const gmz::ArpSeqSettings& s)
+    {
+        auto g = getGlobalSettings();
+        g.arp = s;
+        setGlobalSettings(g);
+    }
 
 private:
-    void handleMidi(const juce::MidiMessage& m) noexcept;
+    void handleMidi(const juce::MidiMessage& m, int at) noexcept;
+    void applySettings(const gmz::GlobalSettings& s) noexcept;
+    void syncSettingsIn() noexcept;
+    void sendMidi(const juce::MidiMessage& m, int at) noexcept;
+    void sendClock(int chunkStart, int len) noexcept;
     gmz::EngineParams readParams() const noexcept;
 
     // Pointeurs vers les valeurs brutes, résolus une fois (aucune recherche par nom sur le thread audio).
@@ -75,6 +98,7 @@ private:
     void readArp() noexcept;
     void syncSequencesOut() noexcept;
     void syncSequencesIn() noexcept;
+    void loadSequences(const std::array<gmz::Sequence, gmz::ArpSeq::numSequences>& seqs); // message thread
     void renderTo(int at) noexcept; // fait sonner le moteur jusqu'à `at` (fréquence de base) dans la tranche
     void publishPatch();            // message thread, sous patchLock
     void drainPatch() noexcept;
@@ -86,6 +110,23 @@ private:
         int base = 0;
         void arpEvent(const gmz::ArpEvent& e, int offset) noexcept override;
     };
+
+    // Réglages globaux partagés avec le message thread (try-lock côté audio, comme les séquences).
+    juce::SpinLock settingsLock;
+    gmz::GlobalSettings sharedSettings;
+    std::atomic<bool> settingsToLoad{false};
+    gmz::MidiSettings midiSettings; // copie du thread audio
+    int osFactor = 4;
+    double preparedRate = 0.0; // fréquence de base reçue par prepareToPlay (0 : pas encore préparé)
+    int preparedBlock = 0;
+
+    // MIDI OUT : construit pendant le bloc, puis échangé avec le buffer de l'hôte.
+    juce::MidiBuffer midiIn, midiOut;
+    int chunkStart = 0;
+    bool clockWasRunning = false;
+    long long nextClockTick = 0; // prochaine impulsion d'horloge MIDI (24 par noire)
+
+    gmz::PresetManager presets{*this};
 
     juce::AudioProcessorValueTreeState state;
     Raw raw{};

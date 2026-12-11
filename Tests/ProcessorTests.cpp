@@ -20,7 +20,7 @@ TEST_CASE("Le processor se tait sans note et sonne avec le patch init", "[proces
     juce::AudioBuffer<float> buffer(2, 512);
     juce::MidiBuffer midi;
     p.processBlock(buffer, midi);
-    REQUIRE(buffer.getMagnitude(0, 512) == 0.0f);
+    REQUIRE(buffer.getMagnitude(0, 512) == 0.0f); // tous les canaux
 
     midi.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 100);
     float peak = 0.0f;
@@ -28,8 +28,8 @@ TEST_CASE("Le processor se tait sans note et sonne avec le patch init", "[proces
     {
         p.processBlock(buffer, midi);
         midi.clear();
-        peak = std::max(peak, buffer.getMagnitude(0, 512));
-        REQUIRE(buffer.getMagnitude(1, 512) == buffer.getMagnitude(0, 512)); // mono dupliqué
+        peak = std::max(peak, buffer.getMagnitude(0, 0, 512));
+        REQUIRE(buffer.getMagnitude(1, 0, 512) == buffer.getMagnitude(0, 0, 512)); // mono dupliqué
     }
     REQUIRE(p.getVoices().voice(0).gate);
     REQUIRE(p.getVoices().voice(0).note == 60);

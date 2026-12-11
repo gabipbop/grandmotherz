@@ -146,3 +146,52 @@ forum (voir les sources en fin de spec).
   sous `CriticalSection` (jamais prise par le thread audio) et une FIFO (`juce::AbstractFifo`, 32 copies) vers le
   thread audio, qui applique la dernière au début du bloc. FIFO pleine (audio arrêté) : `prepareToPlay` recopie la
   référence.
+
+## ADR-010 — Phase 9 : réglages globaux, MIDI, presets (10/12/2026)
+- **Réglages globaux** : une struct `GlobalSettings` (moteur, ARP / SEQ, MIDI, suréchantillonnage) dans le state
+  (enfant `SETTINGS`, une propriété nommée par réglage, valeurs bornées à la lecture, défauts du firmware si
+  absent). Jamais dans un preset : comme sur le hardware, changer de son ne change pas la configuration. Passage au
+  thread audio : copie sous `SpinLock`, try-lock côté audio au début du bloc.
+- **Suréchantillonnage** : ×2, ×4 (défaut) ou ×8, changé à chaud en relançant `prepareToPlay` sous
+  `suspendProcessing` ; la latence est mise à jour et signalée à l'hôte.
+- **Canal MIDI d'entrée** : « tous » par défaut (le firmware écoute le canal 1) : dans une DAW, le canal est déjà
+  choisi par la piste et un filtre surprendrait. Canal de sortie : 1 par défaut.
+- **Horloge MIDI reçue** : les DAW n'en envoient presque jamais aux plugins (le transport de l'hôte la remplace),
+  mais elle est gérée comme sur le hardware : tempo mesuré sur les 24 impulsions par noire, Start (repart du début),
+  Continue (garde la position), Stop, SPP. Priorité : transport de l'hôte > CLOCK IN > horloge MIDI > TAP > interne.
+- **MIDI OUT** : les notes réellement jouées (clavier à l'arrêt, ARP / SEQ en lecture), les molettes reçues ou
+  automatisées, l'horloge (24 PPQN calées sur la position de l'ARP / SEQ, à l'échantillon près dans la tranche) et
+  Start / Stop à la mise en route et à l'arrêt de la lecture. Chaque partie se coupe dans les réglages.
+- **LOCAL OFF** : le clavier ne joue plus les VCO ni le KBD TRACK, et le GATE n'atteint plus l'ADSR (qui ne suit
+  alors que TRIGGER IN) ; KB OUT, GATE OUT, KB VEL OUT et le MIDI OUT restent actifs. Patcher KB OUT → PITCH IN et
+  GATE OUT → TRIGGER IN refait le chemin (testé).
+- **Presets** : arbre `GRANDMOTHERZ_PRESET` (PARAMS en unités réelles, CABLES, SEQUENCES). Un paramètre absent
+  reprend sa valeur par défaut (les presets restent valides quand des paramètres arrivent) ; les boutons à appui
+  (TAP, TIE, REST, ACCENT, SHOCK) ne sont jamais sauvés. Un preset sans SEQUENCES garde les séquences en mémoire.
+  Presets utilisateur : un fichier XML `.gmzpreset` par preset dans
+  `~/Library/Application Support/Raw Powa Studio/GRANDMOTHERZ/Presets` (créé au premier enregistrement),
+  suppression vers la corbeille. Presets d'usine écrits en données (`Presets/FactoryPresets.cpp`) ; aucun ne lance
+  l'ARP / SEQ tout seul.
+- **Programmes de l'hôte** = presets d'usine ; le programme 0 est « Init », le son par défaut (un hôte qui appelle
+  `setCurrentProgram(0)` au chargement ne change rien). Le nom du preset courant est gardé dans le state.
+- **Code partagé** : sérialisation (séquences, câbles, réglages) sortie du processor dans `State.cpp`.
+- **Presets « Patch Sheets »** : recréés d'après les feuilles du manuel (section Presets), qui sont des schémas sans
+  valeurs. Ils sont saisis en positions de knob (enfant `KNOBS`, 7 h = 0, 12 h = 0,5, 5 h = 1) : la course de
+  chaque paramètre suit déjà celle du panneau (lois exponentielles et loi d'enveloppe H6). On ne convertit donc
+  rien à la main, et le preset suit la calibration si elle change en phase 10. Le volume n'est pas indiqué sur
+  les feuilles : il est réglé à la mesure. Une séquence d'usine va dans l'emplacement choisi par OCT / SEQ.
+- **pluginval 10 en VST3** : le test « Plugin state restoration » échoue au hasard sur des interrupteurs. Ce n'est
+  pas l'état du plugin. Les hôtes VST3 de JUCE gardent en cache la valeur brute qu'ils écrivent dans un
+  paramètre à crans (0,28 pour un interrupteur que le plugin lit « off »). Le wrapper VST3 de JUCE la garde aussi
+  telle quelle (`Param::setNormalized`), et pendant `setState` il ne prévient pas l'hôte (`inSetState`). Preuves
+  (10/12/2026) :
+  1. Un hôte jetable sur l'hôte VST3 de JUCE 8.0.15 rejoue la séquence du test (valeurs au hasard, sauvegarde,
+     autres valeurs, restauration, comparaison) sur 20 tours. Après chaque restauration, nos 47 paramètres
+     reviennent exactement à leur valeur sauvée : zéro écart du tour 1 au tour 19. Les seuls écarts viennent de
+     valeurs « attendues » encore brutes, lues dans le cache avant toute restauration (tour 0).
+  2. Le paramètre Bypass, créé par le wrapper JUCE et pas par nous, échoue exactement de la même façon.
+  3. En AU, où l'hôte lit la valeur dans le plugin au lieu d'un cache, pluginval 10 passe entièrement.
+  4. Annoncer chaque valeur à l'hôte après `replaceState` ne change rien : la notification est filtrée par
+     `inSetState`.
+  Pour corriger côté plugin, il faudrait des interrupteurs qui gardent la valeur brute au lieu de 0 / 1 : ce
+  serait mentir aux hôtes, qui envoient de toute façon des valeurs à crans. Accepté, sans contournement.

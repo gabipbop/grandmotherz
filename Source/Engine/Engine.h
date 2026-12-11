@@ -55,6 +55,8 @@ struct EngineSettings
     float pitchBendSemitones = cal::pitchBendDefaultSemitones; // 0 (off)..12
     bool kbVelUnipolar = false;                                // KB VEL OUT : −5..+5 V (défaut) ou 0..+10 V
     bool kbOutUnipolar = false;                                // KB OUT : −5..+5 V (défaut) ou 0..+10 V
+    bool local =
+        true; // LOCAL OFF : le clavier et l'arp ne jouent plus le moteur (KB / GATE OUT et MIDI seulement)
 };
 
 class Engine
@@ -129,6 +131,7 @@ private:
     };
 
     void syncVoices() noexcept;
+    void updateTriggerSource() noexcept;
     bool voiceRuns(int i) const noexcept;
 
     double sr = 192000.0;

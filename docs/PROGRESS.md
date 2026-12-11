@@ -152,3 +152,47 @@ Build macOS, `ctest`, `auval`, pluginval 5 et capture du panneau OK. Panneau ass
 ### À faire
 - ~~Checkpoint d'écoute~~ : validé tel quel (H22, H23, H24).
 - Phase 8 : UI (câbles dessinés, branchement à la souris via `connect` / `disconnect`).
+
+## Phase 9 — Finitions moteur (hors UI) : en cours (branche `phase-9-finitions-moteur`)
+
+L'interface 3D (phase 8) est menée à part avec Gaby ; cette branche ne touche pas à l'UI.
+
+### Plan
+- Réglages globaux du firmware 1.1.3 (§14) dans le state : `Settings.h` (struct `GlobalSettings`), `State.cpp`
+  (encodage nommé, valeurs bornées, défauts si absent). Suréchantillonnage ×2 / ×4 / ×8 changé à chaud.
+- MIDI : canal d'entrée (ou tous), horloge MIDI reçue (24 PPQN, Start / Continue / Stop, SPP) selon MIDI CLOCK
+  INPUT ; MIDI OUT des notes jouées (clavier et ARP / SEQ), des molettes, de l'horloge et de Start / Stop selon
+  MIDI CLOCK OUTPUT ; LOCAL OFF.
+- Presets : `PresetManager` (usine + utilisateur, fichiers `.gmzpreset` dans
+  `~/Library/Application Support/Raw Powa Studio/GRANDMOTHERZ/Presets`, câbles et séquences inclus, réglages
+  globaux exclus), ~30 presets d'usine en données, programmes de l'hôte.
+- Tests d'abord (`Tests/PresetTests.cpp`), `GmzRender --presets` (mesure de chaque preset, démo des 8 meilleurs).
+
+### Fait
+- 30 réglages globaux persistés (priorité, multi trig et vitesse, plage d'OSC 2, pitch bend, plages KB OUT /
+  KB VEL OUT, LOCAL, type de glide, gated glide, pitch variance, drift, swing, options du séquenceur, CLOCK IN mode
+  et PPQN, CLOCK OUT PPQN et mode, horloge MIDI in, SPP, canaux MIDI in / out, horloge MIDI out, envoi des notes et
+  des molettes, suréchantillonnage). Le Legato Glide reste le paramètre `legato_glide`.
+- ARP / SEQ : horloge MIDI reçue (priorité hôte > CLOCK IN > horloge MIDI > TAP > interne), Start / Continue /
+  Stop, Song Position Pointer.
+- LOCAL OFF : le clavier et l'arp ne sortent plus que par KB OUT, GATE OUT, KB VEL OUT et MIDI OUT.
+- 32 presets d'usine (Init + 31) : 7 basses, 2 séquences, 6 leads, 6 drones, 5 accords POLY, 5 patchs câblés.
+  Mesurés par `GmzRender --presets renders/presets` : crêtes de −15 à −6,6 dBFS, aucun clip, aucun silence
+  (`renders/presets/mesures.txt`). Démo des 8 meilleurs : `renders/presets/demo_8_presets.wav`.
+- 14 presets « Patch Sheets » (demande de Gaby) recréés d'après les feuilles de patch du manuel Moog (section
+  Presets, pages PDF 45 à 52 ; Organ Lead et Short Flutey Arp écartés) : positions lues en heures sur les schémas,
+  câbles réels, source et interprétations dans la description de chaque preset. Mesurés : crêtes de −16,3 à
+  −3,5 dBFS, aucun clip, aucun silence. Démo de 6 : `renders/presets/patchsheets/demo_6_patch_sheets.wav`.
+  Le patchbook de l'édition noire et l'extrait « Patch & Tweak » ne sont plus en ligne chez Moog (404).
+- Tests : 1 test ARP (horloge MIDI), 1 test moteur (LOCAL), 9 tests processor (réglages, suréchantillonnage,
+  canaux et MIDI OUT, horloge MIDI in / out, presets d'usine et utilisateur, programmes).
+- Bench (release, ×4) : MONO 2,90 % d'un cœur, POLY 8 voix 10,37 %. auval OK.
+- pluginval niveau 10 : AU entièrement validé. En VST3, seul le test de restauration du state échoue, sur des
+  interrupteurs choisis au hasard : pluginval leur écrit une valeur sous 0,5 (lue « off »), puis relit le cache de
+  l'hôte VST3 de JUCE au lieu de la valeur du plugin. Preuve dans DECISIONS.md (ADR-010) : un hôte JUCE 8 qui
+  rejoue le test retrouve tous nos paramètres après restauration, et le Bypass de JUCE échoue de la même façon.
+
+### À faire
+- Écoute de la démo des presets par Gaby.
+- Menu des réglages globaux dans l'UI (phase 8) : l'API `getGlobalSettings` / `setGlobalSettings` est prête.
+- Calibration contre le hardware (phase 10).

@@ -2,6 +2,7 @@
 //   GmzRender --ui <dossier>             capture PNG du panneau (taille de base et ×2)
 //   GmzRender --wav <dossier> [phase]    rendus WAV 48 kHz / 24 bits des scénarios d'écoute d'une phase
 //                                        (toutes si absente ; docs/LISTENING_CHECKLIST.md)
+//   GmzRender --presets <dossier>       rendu et mesure de chaque preset d'usine, démo des 8 meilleurs
 //   GmzRender --bench                    charge CPU du processor complet (MONO et POLY 8 voix, ×4)
 // Les rendus passent par le processor complet (paramètres APVTS, MIDI à l'échantillon, suréchantillonnage
 // ×4).
@@ -784,6 +785,192 @@ void recordSequence(GrandmotherzProcessor& p, int slot, const std::string& text)
     }
 }
 
+bool writeWav(const juce::File& file, const juce::AudioBuffer<float>& audio)
+{
+    file.deleteFile();
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(file);
+    juce::WavAudioFormat wav;
+    auto writer = wav.createWriterFor(
+        stream,
+        juce::AudioFormatWriterOptions{}.withSampleRate(rate).withNumChannels(2).withBitsPerSample(24));
+    return writer != nullptr && writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
+}
+
+// Phrase d'écoute selon la catégorie du preset (temps en secondes, notes MIDI).
+std::vector<Note> phraseFor(const std::string& category)
+{
+    std::vector<Note> n;
+    if (category == "Bass" || category == "Patch")
+    {
+        const int riff[] = {36, 36, 48, 36, 43, 36, 46, 41};
+        for (int bar = 0; bar < 2; ++bar)
+            for (int i = 0; i < 8; ++i)
+            {
+                const double t = bar * 2.0 + i * 0.25;
+                n.push_back({t, t + 0.2, riff[i]});
+            }
+        n.push_back({4.0, 5.5, 36});
+    }
+    else if (category == "Lead" || category == "Init")
+    {
+        const int melody[] = {60, 62, 63, 67, 65, 63, 62, 67, 72, 70, 67, 63};
+        for (int i = 0; i < 12; ++i)
+            n.push_back({i * 0.4, i * 0.4 + 0.45, melody[i]}); // légèrement liées : legato / glide
+        n.push_back({4.8, 6.0, 60});
+    }
+    else if (category == "Poly")
+    {
+        const std::vector<std::vector<int>> chords{
+            {48, 51, 55, 58}, {53, 56, 60, 63}, {51, 55, 58, 62}, {46, 50, 53, 57}};
+        for (int i = 0; i < 4; ++i)
+            for (int note : chords[static_cast<std::size_t>(i)])
+                n.push_back({i * 1.4, i * 1.4 + 1.0, note});
+    }
+    else if (category == "Drone")
+    {
+        n.push_back({0.0, 6.0, 36});
+    }
+    else if (category == "Slow") // notes longues qui se répondent
+    {
+        n.push_back({0.0, 2.8, 48});
+        n.push_back({3.0, 6.0, 43});
+    }
+    else if (category == "Arp") // l'arpège tourne sur l'accord tenu
+    {
+        for (int note : {48, 51, 55})
+            n.push_back({0.0, 6.0, note});
+    }
+    // Séquences : la séquence joue seule (PLAY), une touche la transpose à mi-chemin.
+    else if (category == "Sequence")
+    {
+        n.push_back({3.0, 3.2, 41});
+    }
+    return n;
+}
+
+// Rend chaque preset d'usine, mesure crête et RMS, puis assemble la démo des 8 presets les plus forts.
+// Les feuilles de patch n'ont pas de catégorie musicale : phrase d'écoute choisie par preset.
+std::string listeningStyle(const gmz::FactoryPreset& preset)
+{
+    if (preset.category != "Patch Sheets")
+        return preset.category;
+    if (!preset.sequence.empty())
+        return "Sequence";
+    static const std::map<std::string, std::string> styles{
+        {"Disco Tom", "Bass"}, {"Fat Pluck Bass", "Bass"}, {"Wrecked Bass", "Bass"}, {"Drone Tides", "Drone"},
+        {"The Dream", "Slow"}, {"Cosmochordal", "Slow"},   {"Evolution Arp", "Arp"}, {"Disco-Drone", "Arp"}};
+    const auto it = styles.find(preset.name);
+    return it != styles.end() ? it->second : "Lead";
+}
+
+bool writeDemo(const juce::File& file, const std::map<std::string, juce::AudioBuffer<float>>& rendered,
+               const std::vector<std::string>& names)
+{
+    // 5,5 s par preset, fondu de 0,3 s, 0,4 s de silence entre deux.
+    const int part = static_cast<int>(5.5 * rate), gap = static_cast<int>(0.4 * rate),
+              fade = static_cast<int>(0.3 * rate);
+    juce::AudioBuffer<float> demo(2, static_cast<int>(names.size()) * (part + gap));
+    demo.clear();
+    int at = 0;
+    for (const auto& name : names)
+    {
+        const auto& src = rendered.at(name);
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            demo.copyFrom(ch, at, src, ch, 0, part);
+            demo.applyGainRamp(ch, at + part - fade, fade, 1.0f, 0.0f);
+        }
+        std::printf("démo %5.1f s : %s\n", at / rate, name.c_str());
+        at += part + gap;
+    }
+    std::printf("%s\n", file.getFullPathName().toRawUTF8());
+    return writeWav(file, demo);
+}
+
+int renderPresets(const juce::File& dir)
+{
+    const auto all = dir.getChildFile("tous");
+    all.createDirectory();
+    const auto sheets = dir.getChildFile("patchsheets");
+    sheets.createDirectory();
+    constexpr double seconds = 6.5;
+    const int total = static_cast<int>(seconds * rate);
+    std::map<std::string, juce::AudioBuffer<float>> rendered;
+    int problems = 0;
+    juce::String report;
+    for (std::size_t i = 0; i < gmz::factoryPresets().size(); ++i)
+    {
+        const auto& preset = gmz::factoryPresets()[i];
+        GrandmotherzProcessor p;
+        p.setPlayConfigDetails(0, 2, rate, block);
+        RenderPlayHead head;
+        head.bpm = 124.0;
+        p.setPlayHead(&head);
+        p.prepareToPlay(rate, block);
+        p.getPresets().loadFactory(static_cast<int>(i));
+        const auto style = listeningStyle(preset);
+        const bool sequence = style == "Sequence" || style == "Arp";
+        if (sequence)
+            setParam(p, "arp_play", 1.0f);
+        p.prepareToPlay(rate, block); // repart du silence
+
+        const auto notes = phraseFor(style);
+        juce::AudioBuffer<float> out(2, total);
+        juce::AudioBuffer<float> buf(2, block);
+        for (int start = 0; start < total; start += block)
+        {
+            const int len = std::min(block, total - start);
+            juce::MidiBuffer midi;
+            for (const auto& n : notes)
+            {
+                const int on = static_cast<int>(n.on * rate), off = static_cast<int>(n.off * rate);
+                if (on >= start && on < start + len)
+                    midi.addEvent(juce::MidiMessage::noteOn(1, n.note, 0.8f), on - start);
+                if (off >= start && off < start + len)
+                    midi.addEvent(juce::MidiMessage::noteOff(1, n.note), off - start);
+            }
+            head.playing = sequence;
+            head.ppq = start / rate * head.bpm / 60.0;
+            buf.setSize(2, len, false, false, true);
+            p.processBlock(buf, midi);
+            for (int ch = 0; ch < 2; ++ch)
+                out.copyFrom(ch, start, buf, ch, 0, len);
+        }
+
+        const auto name = juce::String(i < 10 ? "0" : "") + juce::String(static_cast<int>(i)) + "_" +
+                          juce::String(preset.name).replaceCharacter(' ', '_');
+        const auto folder = preset.category == "Patch Sheets" ? sheets : all;
+        if (!writeWav(folder.getChildFile(name + ".wav"), out))
+            return 3;
+        const float peak = out.getMagnitude(0, 0, total);
+        const float rmsLevel = out.getRMSLevel(0, 0, total);
+        const double peakDb = juce::Decibels::gainToDecibels(peak),
+                     rmsDb = juce::Decibels::gainToDecibels(rmsLevel);
+        // Clip : crête au-delà de −1 dBFS (coude de l'écrêtage doux) ; silence : RMS sous −40 dBFS.
+        const bool clip = peakDb > -1.0, silent = rmsDb < -40.0;
+        problems += clip || silent ? 1 : 0;
+        char text[160];
+        std::snprintf(text, sizeof(text), "%-18s %-12s crête %6.1f dBFS  RMS %6.1f dBFS  %s",
+                      preset.name.c_str(), preset.category.c_str(), peakDb, rmsDb,
+                      clip ? "CLIP" : (silent ? "SILENCE" : "ok"));
+        const auto line = juce::String::fromUTF8(text);
+        std::printf("%s\n", line.toRawUTF8());
+        report << line << "\n";
+        rendered.emplace(preset.name, std::move(out));
+    }
+    dir.getChildFile("mesures.txt").replaceWithText(report);
+
+    // Démos, choisies à l'écoute des mesures et des rendus.
+    if (!writeDemo(dir.getChildFile("demo_8_presets.wav"), rendered,
+                   {"Acid Line", "Dub Chord Stab", "Deep Pluck", "Growl FM", "Sync Lead", "Warm Pad",
+                    "Rust Drone", "Mult Bridge"}) ||
+        !writeDemo(sheets.getChildFile("demo_6_patch_sheets.wav"), rendered,
+                   {"Wrecked Bass", "Drone Tides", "Star-Weaver", "Syncy Slink Lead", "The Dream", "Phases"}))
+        return 3;
+    std::printf("%d preset(s) à revoir\n", problems);
+    return problems == 0 ? 0 : 4;
+}
+
 int renderWavs(const juce::File& dir, int phase)
 {
     for (const auto& sc : scenarios())
@@ -839,13 +1026,7 @@ int renderWavs(const juce::File& dir, int phase)
         }
 
         const auto file = dir.getChildFile(juce::String(sc.name) + ".wav");
-        file.deleteFile();
-        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream>(file);
-        juce::WavAudioFormat wav;
-        auto writer = wav.createWriterFor(
-            stream,
-            juce::AudioFormatWriterOptions{}.withSampleRate(rate).withNumChannels(2).withBitsPerSample(24));
-        if (writer == nullptr || !writer->writeFromAudioSampleBuffer(out, 0, total))
+        if (!writeWav(file, out))
             return 3;
 
         const float peak = out.getMagnitude(0, 0, total);
@@ -883,13 +1064,17 @@ int main(int argc, char** argv)
     if (argc == 2 && juce::String(argv[1]) == "--bench")
         return bench();
     const juce::String mode = argc >= 3 ? juce::String(argv[1]) : juce::String();
-    if (mode != "--ui" && mode != "--wav")
+    if (mode != "--ui" && mode != "--wav" && mode != "--presets")
     {
-        std::fprintf(stderr, "usage : GmzRender --ui <dossier> | --wav <dossier> [phase] | --bench\n");
+        std::fprintf(stderr,
+                     "usage : GmzRender --ui <dossier> | --wav <dossier> [phase] | --presets <dossier> | "
+                     "--bench\n");
         return 1;
     }
     const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(argv[2]);
     dir.createDirectory();
     const int phase = argc >= 4 ? juce::String(argv[3]).getIntValue() : 0;
+    if (mode == "--presets")
+        return renderPresets(dir);
     return mode == "--ui" ? renderUi(dir) : renderWavs(dir, phase);
 }

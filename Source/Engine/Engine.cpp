@@ -81,7 +81,13 @@ void Engine::reset() noexcept
 void Engine::setPatch(const PatchBay& p) noexcept
 {
     bay = p;
-    const bool external = bay.isPatched(In::trigger);
+    updateTriggerSource();
+}
+
+// L'ADSR suit TRIGGER IN quand il est patché, ou quand LOCAL est éteint (le GATE n'y arrive plus).
+void Engine::updateTriggerSource() noexcept
+{
+    const bool external = bay.isPatched(In::trigger) || !settings.local;
     for (auto& v : voices)
         v.setExternalTrigger(external);
 }
@@ -91,6 +97,7 @@ void Engine::setSettings(const EngineSettings& s) noexcept
     settings = s;
     alloc.setPriority(s.priority);
     alloc.setMultiTrig(s.multiTrig);
+    updateTriggerSource();
 }
 
 void Engine::setParams(const EngineParams& p) noexcept
@@ -223,6 +230,7 @@ void Engine::render(float* out, int numSamples, float* reverbIn) noexcept
     f.kbdTrack = 0.5f * static_cast<float>(std::clamp(params.kbdTrack, 0, 2));
     f.vcaMode = static_cast<VcaMode>(std::clamp(params.vcaMode, 0, 2));
     f.kbOutOffsetVolts = settings.kbOutUnipolar ? cal::kbOutUnipolarOffsetVolts : 0.0f;
+    f.local = settings.local;
 
     // FREQUENCY d'OSC 2 : ±plage autour de l'unisson, ou 0 → +24 demi-tons en SYNC (H4).
     const float semisTarget = params.sync ? 0.5f * (params.osc2Freq + 1.0f) * cal::osc2SyncRangeSemitones

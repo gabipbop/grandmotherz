@@ -181,8 +181,9 @@ float Voice::processSample(const VoiceFrame& f, const VoiceSettings& s, const Ja
     const float kb = glide.processSample(!s.gatedGlide || gate);
     const float d1 = s.drift ? drift1.processSample() * cal::driftCents / 1200.0f : 0.0f;
     const float d2 = s.drift ? drift2.processSample() * cal::driftCents / 1200.0f : 0.0f;
+    const float kbPitch = f.local ? kb : 0.0f; // LOCAL OFF : le clavier ne sort plus que par KB OUT
     const float common =
-        kb + (f.fineSemitones + varianceSemitones) / 12.0f + f.bendOctaves + f.lfoPitchOctaves;
+        kbPitch + (f.fineSemitones + varianceSemitones) / 12.0f + f.bendOctaves + f.lfoPitchOctaves;
     const float v1 = common + f.osc1Octave + d1 + in.read(In::osc1Pitch, 0.0f);
     const float v2 = common + f.osc2Octave + f.osc2Semitones / 12.0f + d2 + in.read(In::osc2Pitch, 0.0f);
     out[static_cast<std::size_t>(Out::gate)] = gate ? cal::gateOutVolts : 0.0f;
@@ -229,7 +230,7 @@ float Voice::processSample(const VoiceFrame& f, const VoiceSettings& s, const Ja
                                        cal::envAmtOctaves
                                  : f.envAmtOctaves;
     lastCutoffVolts =
-        f.cutoffVolts + f.kbdTrack * kb + envOctaves * e + f.lfoCutoffVolts + in.read(In::cutoff, 0.0f);
+        f.cutoffVolts + f.kbdTrack * kbPitch + envOctaves * e + f.lfoCutoffVolts + in.read(In::cutoff, 0.0f);
     ladder.setCutoffVolts(lastCutoffVolts);
     const float filtered = ladder.processSample(in.read(In::filter, mixed));
     out[static_cast<std::size_t>(Out::filter)] = filtered;

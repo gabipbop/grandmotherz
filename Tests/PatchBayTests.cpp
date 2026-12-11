@@ -407,3 +407,37 @@ TEST_CASE("Feedback : les boucles ne divergent pas", "[patch][feedback]")
     REQUIRE(peak < 20.0f);
     REQUIRE(std::isfinite(e.outputVolts(Out::att)));
 }
+
+TEST_CASE("LOCAL OFF : le clavier ne sort plus que par KB OUT et GATE OUT", "[patch][local]")
+{
+    auto p = drone();
+    p.vcaMode = 0; // ENV
+    p.sustain = 1.0f;
+    auto s = measuring();
+    s.local = false;
+
+    Engine e;
+    e.prepare(sr);
+    e.setSettings(s);
+    e.setParams(p);
+    e.noteOn(72, 1.0f);
+    REQUIRE(test::rms(render(e, 0.2), 9600) < 1.0e-4); // le GATE n'ouvre plus l'enveloppe
+    REQUIRE(e.voiceOutputVolts(0, Out::kb) == Approx(1.0f));
+    REQUIRE(e.voiceOutputVolts(0, Out::gate) == Approx(8.0f));
+
+    // KB OUT → OSC 1 PITCH IN et GATE OUT → TRIGGER IN refont le chemin à la main : la note joue.
+    PatchBay bay;
+    REQUIRE(bay.connect(J(Out::kb), J(In::osc1Pitch)));
+    REQUIRE(bay.connect(J(Out::gate), J(In::trigger)));
+    p.mixOsc2 = 0.0f;
+    p.osc1Octave = 2;
+    p.osc1Wave = 0;
+    p.cutoffHz = 20000.0f;
+    e.setParams(p);
+    e.setPatch(bay);
+    e.noteOff(72);
+    e.noteOn(69, 1.0f); // la 440
+    const auto out = render(e, 0.5);
+    REQUIRE(test::rms(out, 48000) > 0.3);
+    REQUIRE(test::measureFrequency(out, sr, 48000) == Approx(440.0).epsilon(0.005));
+}
